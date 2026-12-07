@@ -120,6 +120,8 @@ class OrderItemOut(BaseModel):
     quantity: int
     unit_price: Decimal
     line_total: Decimal
+    # Unità già coperte da pagamenti a voci (solo nell'elenco: serve alla cassa del cameriere).
+    paid_quantity: int = 0
 
 
 class OrderListOut(BaseModel):
@@ -128,7 +130,9 @@ class OrderListOut(BaseModel):
 
 
 class ModeIn(BaseModel):
-    payment_mode: PaymentMode
+    """Modalità del tavolo (DEPRECATA, ADR 0003): il CHECK della colonna ammette solo questi due."""
+
+    payment_mode: Literal["ROMANA", "OWN"]
 
 
 class PaymentItemIn(BaseModel):
@@ -139,8 +143,30 @@ class PaymentItemIn(BaseModel):
 class PaymentIn(BaseModel):
     method: PaymentMethod
     customer_nickname: Annotated[str, Field(min_length=1, max_length=80)]
-    # Solo per la modalità OWN: le voci (e quantità) che questa persona paga.
+    # Come paga questa persona (ADR 0003). Se manca vale la modalità del tavolo (client vecchi).
+    mode: PaymentMode | None = None
+    # Solo per SPLIT (dividi per X): in quante parti si divide il conto.
+    # Nessun limite qui: i messaggi chiari (minimo, massimo, già pagati) li dà il server.
+    split_count: int | None = None
+    # Solo per OWN: le voci (e quantità) che questa persona paga.
     items: list[PaymentItemIn] | None = None
+    # La cifra che il cliente ha visto: se nel frattempo è cambiata il server risponde 409.
+    expected_amount: Decimal | None = None
+
+
+class CashierPaymentIn(BaseModel):
+    """Pagamento registrato dal cameriere alla cassa: voci OPPURE importo libero."""
+
+    items: list[PaymentItemIn] | None = None
+    amount: Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)] | None = None
+    # Per quante persone sta pagando (conta tra le persone già pagate).
+    people: Annotated[int, Field(ge=1, le=100)] = 1
+
+
+class QuoteOut(BaseModel):
+    amount: Decimal
+    parts: int
+    people_left: int
 
 
 class PaymentOut(BaseModel):
@@ -153,6 +179,9 @@ class PaymentOut(BaseModel):
     method: PaymentMethod
     status: PaymentStatus
     customer_nickname: str
+    people: int = 1
+    # Solo per lo staff: chi l'ha registrato alla cassa (vuoto per i pagamenti dei clienti).
+    recorded_by_username: str | None = None
 
 
 class PaymentListOut(BaseModel):
@@ -322,6 +351,10 @@ class PublicSessionOut(BaseModel):
     remaining: Decimal
     # Alla romana: quanto pagherebbe ora la prossima persona (calcolato dal server).
     next_share: Decimal | None
+    # In quante parti è diviso il conto (i coperti, o quanto scelto con "dividi per X").
+    parts: int
+    people_paid: int
+    people_left: int
     items: list[PublicOrderItemOut]
     payments: list[PublicPaymentOut]
 

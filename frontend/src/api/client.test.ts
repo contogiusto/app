@@ -44,17 +44,16 @@ describe('api', () => {
     expect(headers['X-Table-Token']).toBe('segreto-qr')
   })
 
-  it('setMode e pay usano PUT e POST sul tavolo', async () => {
-    fetchMock.mockResolvedValue(json(200, { table_number: 5, session: null }))
-    await api.table.setMode(5, 'tok', 'ROMANA')
-    expect(lastCall().url).toBe('/api/public/tables/5/mode')
-    expect(lastCall().init.method).toBe('PUT')
-    expect(JSON.parse(lastCall().init.body as string)).toEqual({ payment_mode: 'ROMANA' })
-
+  it('pay usa POST e quote GET sul tavolo, con il token nell\'header', async () => {
     fetchMock.mockResolvedValue(json(201, { id: 1 }))
     await api.table.pay(5, 'tok', { method: 'ONLINE', customer_nickname: 'Anna' })
     expect(lastCall().url).toBe('/api/public/tables/5/payments')
     expect(lastCall().init.method).toBe('POST')
+
+    fetchMock.mockResolvedValue(json(200, { amount: '10.00', parts: 4, people_left: 4 }))
+    await api.table.quote(5, 'tok', 'SPLIT', 4)
+    expect(lastCall().url).toBe('/api/public/tables/5/quote?mode=SPLIT&parts=4')
+    expect(lastCall().headers['X-Table-Token']).toBe('tok')
   })
 
   it('un 204 senza corpo non dà errore', async () => {

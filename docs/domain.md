@@ -13,17 +13,19 @@ Il dominio dell'app com'è oggi. Se cambia una regola, si aggiorna prima questo 
 Restaurant (slug, active) └── AppUser (SUPERADMIN: nessun ristorante)
 Restaurant └── MenuItem (name, category, price, available)
 Table (restaurantId, number, qrCodeToken)
-TableSession (tableId, openedAt, closedAt, status, coperti, paymentMode, version)   # tabella `table_session`
+TableSession (tableId, openedAt, closedAt, status, coperti, parts?, paymentMode[deprecato], version)   # tabella `table_session`
   └── OrderItem (sessionId, menuItemId, quantity, unitPrice, addedBy)   # unitPrice = prezzo congelato all'ordine
-Payment (sessionId, amount, mode, paymentMethod, status, customerNickname, customerId?)
-  └── PaymentItem (paymentId, orderItemId, quantity)   # solo modalità OWN
+Payment (sessionId, amount, mode, paymentMethod, status, people, customerNickname, customerId?, recordedBy?)
+  └── PaymentItem (paymentId, orderItemId, quantity)   # modalità OWN (anche dalla cassa a voci)
 ```
 
 ## Regole chiave
-- `coperti` lo imposta il cameriere all'apertura; `paymentMode` (`ROMANA` | `OWN`) lo sceglie la **prima persona** che accede via QR ed è valido per tutto il tavolo. Impostarlo è idempotente (race tra due persone → vince la prima).
-- `PaymentMode` (tavolo) ≠ `PaymentMethod` (singolo pagamento): `ONLINE` → `COMPLETED` (simulato); `CASH` → `CASH`, poi il cameriere conferma.
-- ROMANA: importo = totale / coperti; chiusura quando i pagamenti (`COMPLETED|CASH`) ≥ coperti.
-- OWN: ognuno seleziona i propri `OrderItem`; chiusura quando tutti gli `OrderItem` sono coperti da `PaymentItem` pagati.
+- `coperti` lo imposta il cameriere all'apertura. **Il modo di pagare è del singolo pagamento** (`Payment.mode`: `ROMANA`, `SPLIT` = dividi per X, `OWN` = propri piatti, `AMOUNT` = importo libero, solo dalla cassa): in uno stesso tavolo i modi si mescolano ([ADR 0003](adr/0003-modo-di-pagamento-per-pagamento.md)). `table_session.payment_mode` è deprecato.
+- `PaymentMode` (pagamento) ≠ `PaymentMethod` (come si paga): `ONLINE` → `COMPLETED` (simulato); `CASH` → `CASH`, poi il cameriere conferma. I pagamenti registrati dal cameriere nascono `CASH` + `COMPLETED`.
+- Grandezze: `residuo` = totale − pagamenti; `parti` = `table_session.parts` o, se vuoto, `coperti`; `persone_pagate` = somma di `Payment.people` (ogni pagamento conta 1, salvo la cassa che può indicare più persone); `persone_mancanti` = max(1, parti − persone_pagate).
+- ROMANA: quota = residuo ÷ persone_mancanti (per difetto al centesimo); con una persona mancante, o quota sotto il centesimo, si paga l'intero residuo (l'ultimo copre il resto). SPLIT (dividi per X): imposta `parts = X` (persone_pagate < X ≤ 100, cambiabile da chiunque) e paga come ROMANA. OWN: voci con quantità, importo ≤ residuo. AMOUNT: importo libero ≤ residuo (solo cassa).
+- **Chiusura**: sessione chiusa quando il residuo è zero, con qualunque combinazione di modi. Un pagamento non supera mai il residuo. L'equità in modalità mista non è garantita.
+- Cassa: il cameriere (ADMIN/WAITER del ristorante) registra un pagamento per chi non usa l'app: voci o importo, per N persone, intestato a «Cliente alla cassa», senza account (`customer_id` nullo), con `recorded_by` = utente staff.
 - Concorrenza: la sessione si blocca con `FOR UPDATE` nella logica dei pagamenti; una sola sessione `OPEN` per tavolo (indice unico parziale); conflitto → HTTP 409.
 - **Multi-ristorante**: ogni dato appartiene a un ristorante e un utente staff vede solo il suo; l'admin centrale non ha ristorante. Un ristorante disattivato blocca staff e clienti.
 - Auth: JWT stateless. Pubblici: lettura menu, QR, vista pubblica sessione, scelta modalità, creazione pagamenti. Cameriere/ristoratore: sessioni, ordini, conferma cassa. Solo ristoratore: CRUD menu, tavoli, rigenerazione QR.

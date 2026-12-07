@@ -218,3 +218,35 @@ def test_voce_gia_pagata_non_si_rimuove(client, db, sessione, margherita, auth_h
     db.flush()
     r = client.delete(f"/api/sessions/{sessione.id}/orders/{item['id']}", headers=h)
     assert r.status_code == 409
+
+
+def test_elenco_ordini_con_quantita_gia_pagate(client, db, ristorante, auth_header):
+    waiter = auth_header(UserRole.WAITER)
+    tavolo = RestaurantTable(restaurant_id=ristorante.id, number=1, qr_token="t-pagate")
+    piatto = MenuItem(restaurant_id=ristorante.id, name="X", category="Y", price=Decimal("5.00"))
+    db.add_all([tavolo, piatto])
+    db.flush()
+    sessione = TableSession(table_id=tavolo.id, coperti=2)
+    db.add(sessione)
+    db.flush()
+    riga = OrderItem(
+        session_id=sessione.id, menu_item_id=piatto.id, quantity=3, unit_price=Decimal("5.00")
+    )
+    db.add(riga)
+    db.flush()
+    pagamento = Payment(
+        session_id=sessione.id,
+        amount=Decimal("10.00"),
+        mode=PaymentMode.OWN,
+        method=PaymentMethod.CASH,
+        status=PaymentStatus.COMPLETED,
+        customer_nickname="A",
+    )
+    db.add(pagamento)
+    db.flush()
+    db.add(PaymentItem(payment_id=pagamento.id, order_item_id=riga.id, quantity=2))
+    db.flush()
+
+    righe = client.get(f"/api/sessions/{sessione.id}/orders", headers=waiter).json()["items"]
+    assert righe[0]["quantity"] == 3
+    assert righe[0]["paid_quantity"] == 2

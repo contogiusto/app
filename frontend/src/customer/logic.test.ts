@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicSession } from '../api/client'
-import { fullName, ownTotalCents, remaining, tableProgress, toPaymentItems } from './logic'
+import {
+  fullName,
+  ownTotalCents,
+  remainingCents,
+  remaining,
+  tableProgress,
+  toDecimal,
+  toPaymentItems,
+} from './logic'
 
 type Item = PublicSession['items'][number]
 
@@ -26,6 +34,9 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   next_share: '10.00',
   items: [],
   payments: [],
+  parts: 4,
+  people_paid: 0,
+  people_left: 4,
   ...over,
 })
 
@@ -60,27 +71,28 @@ describe('toPaymentItems', () => {
 })
 
 describe('tableProgress', () => {
-  it('alla romana conta le quote sui coperti', () => {
-    const payments = [
-      { customer_nickname: 'A', amount: '10.00', method: 'ONLINE', status: 'COMPLETED' },
-      { customer_nickname: 'B', amount: '10.00', method: 'CASH', status: 'CASH' },
-    ] as PublicSession['payments']
-    expect(tableProgress(session({ coperti: 4, payments }))).toBe(0.5)
+  it('conta gli euro pagati sul totale, qualunque sia il modo di pagare', () => {
+    expect(tableProgress(session({ total: '40.00', paid_total: '10.00' }))).toBe(0.25)
   })
 
-  it('con il proprio conto conta gli euro sul totale', () => {
-    const s = session({ payment_mode: 'OWN', total: '40.00', paid_total: '10.00' })
-    expect(tableProgress(s)).toBe(0.25)
-  })
-
-  it('è zero senza modalità o senza ordini', () => {
-    expect(tableProgress(session({ payment_mode: null }))).toBe(0)
-    expect(tableProgress(session({ payment_mode: 'OWN', total: '0.00', paid_total: '0.00' }))).toBe(0)
+  it('è zero senza ordini', () => {
+    expect(tableProgress(session({ total: '0.00', paid_total: '0.00' }))).toBe(0)
   })
 
   it('non supera mai 1', () => {
-    const s = session({ payment_mode: 'OWN', total: '10.00', paid_total: '12.00' })
-    expect(tableProgress(s)).toBe(1)
+    expect(tableProgress(session({ total: '10.00', paid_total: '12.00' }))).toBe(1)
+  })
+})
+
+describe('toDecimal e remainingCents', () => {
+  it('converte i centesimi nella stringa dell\'API', () => {
+    expect(toDecimal(850)).toBe('8.50')
+    expect(toDecimal(5)).toBe('0.05')
+  })
+
+  it('legge il residuo in centesimi', () => {
+    expect(remainingCents(session({ remaining: '12.34' }))).toBe(1234)
+    expect(remainingCents(session({ remaining: '0.00' }))).toBe(0)
   })
 })
 

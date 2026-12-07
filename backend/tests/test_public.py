@@ -208,11 +208,12 @@ def test_la_vista_include_nome_ristorante_e_categoria(client, db, tavolo, sessio
     assert corpo["session"]["items"][0]["category"] == "X"
 
 
-def test_quota_da_pagare_solo_alla_romana(client, db, tavolo, sessione, piatto):
-    _ordina(db, sessione, piatto, 1)
+def test_quota_alla_romana_sempre_disponibile_e_assente_senza_ordini(
+    client, db, tavolo, sessione, piatto
+):
     assert client.get(_url(tavolo), headers=H).json()["session"]["next_share"] is None
-    client.put(_url(tavolo, "/mode"), json={"payment_mode": "OWN"}, headers=H)
-    assert client.get(_url(tavolo), headers=H).json()["session"]["next_share"] is None
+    _ordina(db, sessione, piatto, 1)  # il modo è del pagamento: la quota c'è a prescindere
+    assert client.get(_url(tavolo), headers=H).json()["session"]["next_share"] == "5.00"
 
 
 def test_quota_romana_con_il_resto_all_ultimo(client, db, tavolo, piatto):
@@ -235,3 +236,78 @@ def test_quota_romana_con_il_resto_all_ultimo(client, db, tavolo, piatto):
 def test_quota_romana_assente_senza_ordini(client, tavolo, sessione):
     client.put(_url(tavolo, "/mode"), json={"payment_mode": "ROMANA"}, headers=H)
     assert client.get(_url(tavolo), headers=H).json()["session"]["next_share"] is None
+
+
+# --- dividi per X, modalità mista (intent 0005) ---------------------------------------------
+
+
+def test_vista_parti_e_persone(client, db, tavolo, sessione, piatto):
+    _ordina(db, sessione, piatto, 4)  # 40.00, 2 coperti
+    v = client.get(_url(tavolo), headers=H).json()["session"]
+    assert (v["parts"], v["people_paid"], v["people_left"]) == (2, 0, 2)
+    assert v["next_share"] == "20.00"
+
+
+def test_quote_romana_e_split(client, db, tavolo, sessione, piatto):
+    _ordina(db, sessione, piatto, 4)  # 40.00
+    r = client.get(_url(tavolo, "/quote?mode=ROMANA"), headers=H)
+    assert r.json() == {"amount": "20.00", "parts": 2, "people_left": 2}
+    r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=4"), headers=H)
+    assert r.json() == {"amount": "10.00", "parts": 4, "people_left": 4}
+    # sola lettura: nessuna parte salvata
+    assert client.get(_url(tavolo), headers=H).json()["session"]["parts"] == 2
+
+
+def test_quote_non_valide(client, db, tavolo, sessione, piatto):
+    _ordina(db, sessione, piatto, 4)
+    assert client.get(_url(tavolo, "/quote?mode=SPLIT"), headers=H).status_code == 422
+    assert client.get(_url(tavolo, "/quote?mode=SPLIT&parts=500"), headers=H).status_code == 422
+    assert client.get(_url(tavolo, "/quote?mode=OWN"), headers=H).status_code == 422
+    assert client.get(_url(tavolo, "/quote?mode=ROMANA")).status_code == 404  # senza token
+
+
+def test_quote_senza_sessione_409(client, tavolo):
+    assert client.get(_url(tavolo, "/quote?mode=ROMANA"), headers=H).status_code == 409
+
+
+def test_pagamento_split_dal_cliente_aggiorna_le_parti(client, db, tavolo, sessione, piatto):
+    _ordina(db, sessione, piatto, 4)  # 40.00
+    corpo = {
+        "method": "ONLINE",
+        "customer_nickname": "Anna",
+        "mode": "SPLIT",
+        "split_count": 4,
+        "expected_amount": "10.00",
+    }
+    r = client.post(_url(tavolo, "/payments"), json=corpo, headers=H)
+    assert r.status_code == 201
+    assert r.json()["amount"] == "10.00"
+    v = client.get(_url(tavolo), headers=H).json()["session"]
+    assert (v["parts"], v["people_paid"], v["people_left"]) == (4, 1, 3)
+    assert v["next_share"] == "10.00"
+
+
+def test_pagamento_con_cifra_cambiata_409(client, db, tavolo, sessione, piatto):
+    _ordina(db, sessione, piatto, 4)
+    corpo = {
+        "method": "ONLINE",
+        "customer_nickname": "Anna",
+        "mode": "ROMANA",
+        "expected_amount": "5.00",
+    }
+    r = client.post(_url(tavolo, "/payments"), json=corpo, headers=H)
+    assert r.status_code == 409
+    assert db.query(Payment).count() == 0
+
+
+def test_il_cliente_non_registra_alla_cassa(client, tavolo, sessione):
+    r = client.post(
+        f"/api/sessions/{sessione.id}/cashier-payments", json={"amount": "1.00"}, headers=H
+    )
+    assert r.status_code == 401
+
+
+@pytest.mark.parametrize("modo", ["SPLIT", "AMOUNT"])
+def test_modalita_del_tavolo_accetta_solo_romana_e_own(client, tavolo, sessione, modo):
+    r = client.put(_url(tavolo, "/mode"), json={"payment_mode": modo}, headers=H)
+    assert r.status_code == 422

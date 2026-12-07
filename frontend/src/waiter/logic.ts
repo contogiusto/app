@@ -17,8 +17,10 @@ export function paidRatio(paidCents: number, totalCents: number): number {
   return totalCents > 0 ? Math.min(1, paidCents / totalCents) : 0
 }
 
-export function modeLabel(mode: PaymentMode | null): string {
+/** Come ha pagato una persona, per l'elenco dei pagamenti del tavolo. */
+export function paymentModeLabel(mode: PaymentMode): string {
   if (mode === 'ROMANA') return 'Alla romana'
-  if (mode === 'OWN') return 'Proprio conto'
-  return 'Modalità da scegliere'
+  if (mode === 'SPLIT') return 'Diviso per parti'
+  if (mode === 'OWN') return 'Propri piatti'
+  return 'Importo'
 }

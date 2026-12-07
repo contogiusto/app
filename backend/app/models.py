@@ -37,10 +37,13 @@ class SessionStatus(enum.StrEnum):
 
 
 class PaymentMode(enum.StrEnum):
-    """Scelta di tutto il tavolo: ROMANA divide per coperti, OWN ognuno i propri piatti."""
+    """Come paga un singolo pagamento (ADR 0003): ROMANA = quota del conto, SPLIT = dividi per X
+    (imposta le parti del tavolo), OWN = propri piatti, AMOUNT = importo libero (solo cassa)."""
 
     ROMANA = "ROMANA"
     OWN = "OWN"
+    SPLIT = "SPLIT"
+    AMOUNT = "AMOUNT"
 
 
 class PaymentMethod(enum.StrEnum):
@@ -152,6 +155,7 @@ class TableSession(Base):
     __tablename__ = "table_session"
     __table_args__ = (
         CheckConstraint("coperti > 0", name="table_session_coperti_positive"),
+        CheckConstraint("parts > 0", name="table_session_parts_positive"),
         # Max una sessione aperta per tavolo, garantito dal DB anche con richieste concorrenti.
         Index(
             "uq_table_session_one_open",
@@ -167,7 +171,9 @@ class TableSession(Base):
         _enum(SessionStatus, "session_status"), default=SessionStatus.OPEN
     )
     coperti: Mapped[int]
-    # Null finché la prima persona al tavolo non sceglie la modalità.
+    # In quante parti si divide il conto ("dividi per X"); vuoto = i coperti.
+    parts: Mapped[int | None]
+    # DEPRECATO (ADR 0003): il modo di pagare è di ogni pagamento; il nuovo codice non lo scrive.
     payment_mode: Mapped[PaymentMode | None] = mapped_column(_enum(PaymentMode, "payment_mode"))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -200,7 +206,10 @@ class OrderItem(Base):
 
 class Payment(Base):
     __tablename__ = "payment"
-    __table_args__ = (CheckConstraint("amount > 0", name="payment_amount_positive"),)
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="payment_amount_positive"),
+        CheckConstraint("people > 0", name="payment_people_positive"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("table_session.id"), index=True)
@@ -211,6 +220,10 @@ class Payment(Base):
         _enum(PaymentStatus, "payment_status"), default=PaymentStatus.PENDING
     )
     customer_nickname: Mapped[str] = mapped_column(String(80))
+    # Per quante persone paga ("persone pagate"): 1, salvo la cassa che può indicarne di più.
+    people: Mapped[int] = mapped_column(default=1, server_default="1")
+    # Utente staff che l'ha registrato alla cassa; vuoto per i pagamenti fatti dai clienti.
+    recorded_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
     # Chi ha pagato da loggato; vuoto per gli ospiti. Se l'account viene eliminato il
     # pagamento resta (serve al ristorante) ma non è più legato a nessuna persona.
     customer_id: Mapped[int | None] = mapped_column(

@@ -155,6 +155,12 @@ def test_sessione_altrui_404(client, due, utenti):
     assert client.post(f"/api/sessions/{s}/close", headers=h).status_code == 404
     assert (
         client.post(
+            f"/api/sessions/{s}/cashier-payments", json={"amount": "1.00"}, headers=h
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
             f"/api/sessions/{s}/payments",
             json={"method": "CASH", "customer_nickname": "X"},
             headers=h,
@@ -419,3 +425,28 @@ def test_login_utente_disattivato_con_password_giusta_rifiutato(client, db, make
         json={"username": "mario", "password": "segreta-lunga-1", "restaurant": "da-gino"},
     )
     assert r.status_code == 401
+
+
+def test_cassa_solo_nella_propria_sessione(client, db, due, utenti):
+    a, b = due
+    h = utenti["waiter"]
+    # propria sessione: il residuo è 4,00 → 201 e il pagamento è registrato lì
+    r = client.post(
+        f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "1.00"}, headers=h
+    )
+    assert r.status_code == 201
+    assert r.json()["session_id"] == a["sessione"].id
+    # sessione dell'altro locale: 404 e nessun pagamento in più (fallisce se si toglie il filtro)
+    prima = db.query(Payment).filter(Payment.session_id == b["sessione"].id).count()
+    r = client.post(
+        f"/api/sessions/{b['sessione'].id}/cashier-payments", json={"amount": "1.00"}, headers=h
+    )
+    assert r.status_code == 404
+    assert db.query(Payment).filter(Payment.session_id == b["sessione"].id).count() == prima
+    # senza credenziali: 401
+    assert (
+        client.post(
+            f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "1.00"}
+        ).status_code
+        == 401
+    )

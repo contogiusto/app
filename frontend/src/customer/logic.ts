@@ -25,16 +25,23 @@ export function toPaymentItems(selection: Selection): NonNullable<PaymentIn['ite
     .map(([id, quantity]) => ({ order_item_id: Number(id), quantity }))
 }
 
+/** Come paga questa persona: il modo è del singolo pagamento, non del tavolo. */
+export type PayMode = 'ROMANA' | 'SPLIT' | 'OWN'
+
+/** Importo in centesimi → stringa decimale per l'API ("8.50"). */
+export function toDecimal(cents: number): string {
+  return (cents / 100).toFixed(2)
+}
+
+/** Quanto resta da pagare, in centesimi. */
+export function remainingCents(session: PublicSession): number {
+  return Math.max(0, parseMoney(session.remaining))
+}
+
 /** Avanzamento del pagamento del tavolo, da 0 a 1 (solo per la barra: il server decide la chiusura). */
 export function tableProgress(session: PublicSession): number {
-  let value = 0
-  if (session.payment_mode === 'ROMANA') {
-    value = session.payments.length / session.coperti
-  } else if (session.payment_mode === 'OWN') {
-    const total = parseMoney(session.total)
-    value = total > 0 ? parseMoney(session.paid_total) / total : 0
-  }
-  return Math.min(1, value)
+  const total = parseMoney(session.total)
+  return total > 0 ? Math.min(1, parseMoney(session.paid_total) / total) : 0
 }
 
 export function fullName(first: string, last: string): string {

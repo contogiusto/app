@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.deps import DbSession, RestaurantId, SessioneDelRistorante, StaffUser
@@ -60,7 +60,20 @@ def elenco_ordini(session_id: int, db: DbSession, _staff: StaffUser) -> OrderLis
     items = db.scalars(
         select(OrderItem).where(OrderItem.session_id == session_id).order_by(OrderItem.id)
     ).all()
-    return OrderListOut(items=[_riga(i) for i in items], total=totale_sessione(db, session_id))
+    pagate = dict(
+        db.execute(
+            select(PaymentItem.order_item_id, func.sum(PaymentItem.quantity))
+            .join(Payment, Payment.id == PaymentItem.payment_id)
+            .where(Payment.session_id == session_id)
+            .group_by(PaymentItem.order_item_id)
+        ).all()
+    )
+    righe = []
+    for i in items:
+        riga = _riga(i)
+        riga.paid_quantity = int(pagate.get(i.id, 0))
+        righe.append(riga)
+    return OrderListOut(items=righe, total=totale_sessione(db, session_id))
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

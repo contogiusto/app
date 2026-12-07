@@ -16,6 +16,7 @@ from app.main import app
 from app.models import (
     MenuItem,
     OrderItem,
+    Payment,
     Restaurant,
     RestaurantTable,
     SessionStatus,
@@ -150,3 +151,73 @@ def test_login_sbagliato_parallelo_non_supera_il_limite(engine, monkeypatch):
     finally:
         with engine.begin() as conn:
             conn.execute(text("TRUNCATE rate_limit_counter"))
+
+
+def _header_staff(sessione_id):
+    from app.models import AppUser, UserRole
+    from app.security import create_access_token, hash_password
+
+    with SessionLocal() as db:
+        sessione = db.get(TableSession, sessione_id)
+        ristorante_id = sessione.table.restaurant_id
+        utente = AppUser(
+            username="cassa",
+            password_hash=hash_password("pw-di-test"),
+            role=UserRole.WAITER,
+            restaurant_id=ristorante_id,
+        )
+        db.add(utente)
+        db.commit()
+        return {"Authorization": f"Bearer {create_access_token(utente)}"}
+
+
+def test_misto_romana_e_dividi_per_x_non_superano_il_residuo(dati_committati):
+    tavolo_id, sessione_id, _ = dati_committati(coperti=4, quantita=1, prezzo="10.01")
+
+    def _colpo(i):
+        if i % 2:
+            corpo = {"method": "ONLINE", "customer_nickname": f"P{i}", "mode": "ROMANA"}
+        else:
+            corpo = {
+                "method": "ONLINE",
+                "customer_nickname": f"P{i}",
+                "mode": "SPLIT",
+                "split_count": 3,
+            }
+        return _paga(tavolo_id, corpo)
+
+    risposte = _in_parallelo(8, _colpo)
+
+    importi = [Decimal(r.json()["amount"]) for r in risposte if r.status_code == 201]
+    assert sum(importi) == Decimal("10.01")  # mai oltre il totale, mai meno a conto chiuso
+    assert all(r.status_code in (201, 409, 422) for r in risposte)
+    with SessionLocal() as db:
+        assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
+
+
+def test_cassa_e_clienti_in_parallelo_non_superano_il_residuo(dati_committati):
+    tavolo_id, sessione_id, _ = dati_committati(coperti=2, quantita=1, prezzo="10.00")
+    header = _header_staff(sessione_id)
+
+    def _colpo(i):
+        if i % 2:
+            return _paga(
+                tavolo_id, {"method": "ONLINE", "customer_nickname": f"P{i}", "mode": "ROMANA"}
+            )
+        with TestClient(app) as client:
+            return client.post(
+                f"/api/sessions/{sessione_id}/cashier-payments",
+                json={"amount": "6.00"},
+                headers=header,
+            )
+
+    risposte = _in_parallelo(6, _colpo)
+
+    with SessionLocal() as db:
+        pagato = sum(
+            (p.amount for p in db.query(Payment).filter(Payment.session_id == sessione_id)),
+            Decimal("0.00"),
+        )
+        assert pagato == Decimal("10.00")
+        assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
+    assert all(r.status_code in (201, 409) for r in risposte)

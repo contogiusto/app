@@ -371,7 +371,7 @@ def storico_pagamenti(
     )
 
     # Alla romana: la quota era una parte del conto, si mostrano tutti i piatti del tavolo.
-    ids_sessione = {p.session_id for p in pagamenti if p.mode == PaymentMode.ROMANA}
+    ids_sessione = {p.session_id for p in pagamenti if p.mode != PaymentMode.OWN}
     del_tavolo = _piatti(
         [
             (sessione_id, nome, categoria, quantita, prezzo)
