@@ -36,9 +36,9 @@ vi.mock('../api/client', async (importOriginal) => {
     ...original,
     api: {
       ...original.api,
-      menu: mocks.menu,
       staff: {
         ...original.api.staff,
+        menu: { ...original.api.staff.menu, available: mocks.menu },
         tables: { ...original.api.staff.tables, list: mocks.tables },
         sessions: {
           ...original.api.staff.sessions,

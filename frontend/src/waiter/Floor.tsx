@@ -79,12 +79,13 @@ function TableRow({ table, summary }: { table: StaffTable; summary?: OpenSession
       <div
         className="tnum"
         style={{
-          width: 38,
-          height: 38,
-          borderRadius: 10,
+          width: 40,
+          height: 40,
+          borderRadius: '50%',
           flexShrink: 0,
-          background: isOpen ? 'var(--accent-tint)' : 'var(--wash-1)',
-          color: isOpen ? 'var(--accent-deep)' : 'var(--text-3)',
+          background: isOpen ? 'var(--accent)' : 'transparent',
+          boxShadow: isOpen ? 'none' : 'inset 0 0 0 2px var(--border-strong)',
+          color: isOpen ? 'var(--on-accent)' : 'var(--text-3)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

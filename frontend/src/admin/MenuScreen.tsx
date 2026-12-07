@@ -81,7 +81,7 @@ export function MenuScreen() {
             <h3 className="eyebrow">{category}</h3>
             <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
           </div>
-          <ul className="card" style={{ overflow: 'hidden', listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul className="card stagger" style={{ overflow: 'hidden', listStyle: 'none', margin: 0, padding: 0 }}>
             {list.map((item, index) => (
               <li
                 key={item.id}

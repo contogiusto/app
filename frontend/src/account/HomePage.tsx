@@ -43,7 +43,7 @@ export default function HomePage() {
       <main style={{ maxWidth: 420, margin: '0 auto', padding: '40px 22px 32px' }}>
         <Logo size={44} />
         <span className="eyebrow" style={{ display: 'block', marginTop: 22 }}>Il tuo account</span>
-        <h1 className="display" style={{ fontSize: 34, lineHeight: 1.15, margin: '10px 0 12px' }}>
+        <h1 className="display" style={{ fontSize: 'clamp(40px, 11vw, 54px)', lineHeight: 1.02, margin: '10px 0 12px' }}>
           Conto Giusto
         </h1>
         <p style={{ color: 'var(--text-2)', fontSize: 16, lineHeight: 1.45, marginBottom: 22 }}>

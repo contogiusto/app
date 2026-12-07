@@ -38,7 +38,7 @@ export default function RestaurantHome() {
         <span className="eyebrow" style={{ display: 'block', marginTop: 22 }}>
           Benvenuto da
         </span>
-        <h1 className="display" style={{ fontSize: 34, lineHeight: 1.15, margin: '10px 0 12px', overflowWrap: 'anywhere' }}>
+        <h1 className="display" style={{ fontSize: 'clamp(40px, 11vw, 54px)', lineHeight: 1.02, margin: '10px 0 12px', overflowWrap: 'anywhere' }}>
           {restaurant.data.name}
         </h1>
         <p style={{ color: 'var(--text-2)', fontSize: 16, lineHeight: 1.45, marginBottom: 26 }}>
