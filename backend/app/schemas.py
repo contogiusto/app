@@ -120,6 +120,8 @@ class OrderItemOut(BaseModel):
     quantity: int
     unit_price: Decimal
     line_total: Decimal
+    # Unità già coperte da pagamenti a voci (solo nell'elenco: serve alla cassa del cameriere).
+    paid_quantity: int = 0
 
 
 class OrderListOut(BaseModel):

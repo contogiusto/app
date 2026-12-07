@@ -71,7 +71,7 @@ export function PaymentCard({ payment }: { payment: CustomerPayment }) {
               </li>
             ))}
           </ul>
-          {payment.mode === 'ROMANA' && (
+          {payment.mode !== 'OWN' && (
             <p style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 6 }}>
               Hai pagato {formatMoney(parseMoney(payment.amount))}, una parte del totale del tavolo.
             </p>

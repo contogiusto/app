@@ -14,6 +14,8 @@ export type PublicTable = Schemas['PublicTableOut']
 export type PublicSession = Schemas['PublicSessionOut']
 export type PaymentIn = Schemas['PaymentIn']
 export type PaymentOut = Schemas['PaymentOut']
+export type CashierPaymentIn = Schemas['CashierPaymentIn']
+export type Quote = Schemas['QuoteOut']
 export type PaymentMode = Schemas['ModeIn']['payment_mode']
 export type UserRole = Schemas['UserRole']
 export type StaffTable = Schemas['TableOut']
@@ -239,6 +241,12 @@ export const api = {
           method: 'POST',
           body: payment,
         }),
+      /** Il cameriere registra chi ha pagato alla cassa (piatti o importo): nasce già confermato. */
+      recordCashier: (sessionId: number, payment: CashierPaymentIn) =>
+        authed<PaymentOut>(`/api/sessions/${sessionId}/cashier-payments`, {
+          method: 'POST',
+          body: payment,
+        }),
       confirmCash: (paymentId: number) =>
         authed<PaymentOut>(`/api/payments/${paymentId}/confirm`, { method: 'PUT' }),
     },
@@ -347,12 +355,18 @@ export const api = {
         signal,
       }),
 
-    setMode: (tableId: number, token: string, paymentMode: PaymentMode) =>
-      request<PublicTable>(`/api/public/tables/${tableId}/mode`, {
-        method: 'PUT',
-        headers: tableToken(token),
-        body: { payment_mode: paymentMode },
-      }),
+    /** Quota che pagherebbe ora chi sceglie `mode` (la calcola il server: il frontend non rifà i conti). */
+    quote: (
+      tableId: number,
+      token: string,
+      mode: 'ROMANA' | 'SPLIT',
+      parts?: number,
+      signal?: AbortSignal,
+    ) =>
+      request<Quote>(
+        `/api/public/tables/${tableId}/quote?mode=${mode}${parts === undefined ? '' : `&parts=${parts}`}`,
+        { headers: tableToken(token), signal },
+      ),
 
     /** Con un cliente collegato il pagamento finisce nel suo storico; senza, si paga da ospite. */
     pay: (tableId: number, token: string, payment: PaymentIn) =>

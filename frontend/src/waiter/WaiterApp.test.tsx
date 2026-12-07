@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   removeOrder: vi.fn(),
   payments: vi.fn(),
   confirmCash: vi.fn(),
+  recordCashier: vi.fn(),
   menu: vi.fn(),
 }))
 
@@ -52,6 +53,7 @@ vi.mock('../api/client', async (importOriginal) => {
           ...original.api.staff.payments,
           list: mocks.payments,
           confirmCash: mocks.confirmCash,
+          recordCashier: mocks.recordCashier,
         },
       },
     },
@@ -92,8 +94,8 @@ const sessionOut = (over: Partial<StaffSession> = {}): StaffSession => ({
 
 const orderList: OrderList = {
   items: [
-    { id: 1, menu_item_id: 11, name: 'Margherita', quantity: 2, unit_price: '8.00', line_total: '16.00' },
-    { id: 2, menu_item_id: 12, name: 'Birra', quantity: 3, unit_price: '8.00', line_total: '24.00' },
+    { id: 1, menu_item_id: 11, name: 'Margherita', quantity: 2, unit_price: '8.00', line_total: '16.00', paid_quantity: 0 },
+    { id: 2, menu_item_id: 12, name: 'Birra', quantity: 3, unit_price: '8.00', line_total: '24.00', paid_quantity: 1 },
   ],
   total: '40.00',
 }
@@ -113,6 +115,7 @@ const online: PaymentOut = {
   method: 'ONLINE',
   status: 'COMPLETED',
   customer_nickname: 'Anna Russo',
+  people: 1,
 }
 const cash: PaymentOut = {
   ...online,
@@ -221,18 +224,11 @@ describe('sessione aperta', () => {
     expect(await screen.findByText('Margherita')).toBeInTheDocument()
     expect(screen.getByText('2×')).toBeInTheDocument()
     expect(screen.getByText('3×')).toBeInTheDocument()
-    expect(screen.getByText('Alla romana')).toBeInTheDocument()
     expect(screen.getByText('4 coperti')).toBeInTheDocument()
     const bill = await screen.findByRole('group', { name: 'Conto' })
     expect(within(bill).getByText(/40,00/)).toBeInTheDocument()
     expect(within(bill).getByText(/10,00/)).toBeInTheDocument()
     expect(within(bill).getByText(/30,00/)).toBeInTheDocument()
-  })
-
-  it('con la modalità ancora da scegliere lo dice', async () => {
-    mocks.getSession.mockResolvedValue(sessionOut({ payment_mode: null }))
-    renderAt('/waiter/table/2')
-    expect(await screen.findByText('Modalità da scegliere')).toBeInTheDocument()
   })
 
   it('senza ordini né pagamenti mostra i messaggi vuoti', async () => {
@@ -413,5 +409,75 @@ describe('chiusura forzata', () => {
     const dialog = screen.getByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Chiudi sessione' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('La sessione è già chiusa')
+  })
+})
+
+describe('pagamento registrato alla cassa', () => {
+  const aperto = () => {
+    mocks.payments.mockResolvedValue(payments())
+    renderAt('/waiter/table/2')
+  }
+
+  it('importo libero: lo invia e chiude la finestra', async () => {
+    mocks.recordCashier.mockResolvedValue({ ...cash, id: 9, status: 'COMPLETED' })
+    const user = userEvent.setup()
+    aperto()
+    await user.click(await screen.findByRole('button', { name: /Registra alla cassa/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Pagamento alla cassa/ })
+    await user.type(within(dialog).getByLabelText(/Importo pagato/), '12,50')
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi persone' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Registra pagamento' }))
+
+    expect(mocks.recordCashier).toHaveBeenCalledWith(20, { amount: '12.50', people: 2 })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('non si registra più del residuo e il pulsante resta spento', async () => {
+    const user = userEvent.setup()
+    aperto()
+    await user.click(await screen.findByRole('button', { name: /Registra alla cassa/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Pagamento alla cassa/ })
+    await user.type(within(dialog).getByLabelText(/Importo pagato/), '40,01')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Supera il residuo/)
+    expect(within(dialog).getByRole('button', { name: 'Registra pagamento' })).toBeDisabled()
+  })
+
+  it('a piatti: mostra solo le quantità libere e invia le voci', async () => {
+    mocks.recordCashier.mockResolvedValue({ ...cash, id: 9, status: 'COMPLETED' })
+    const user = userEvent.setup()
+    aperto()
+    await user.click(await screen.findByRole('button', { name: /Registra alla cassa/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Pagamento alla cassa/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Piatti' }))
+    // Birra: 3 ordinate, 1 già pagata → 2 disponibili.
+    expect(within(dialog).getAllByText(/2 disp\./)).toHaveLength(2)
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi Birra' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Registra pagamento' }))
+    expect(mocks.recordCashier).toHaveBeenCalledWith(20, {
+      items: [{ order_item_id: 2, quantity: 1 }],
+      people: 1,
+    })
+  })
+
+  it('un pagamento registrato dal cameriere porta il suo nome nell\'elenco', async () => {
+    const registrato: PaymentOut = {
+      ...online,
+      id: 11,
+      mode: 'AMOUNT',
+      method: 'CASH',
+      status: 'COMPLETED',
+      customer_nickname: 'Cliente alla cassa',
+      people: 2,
+      recorded_by_username: 'marco',
+    }
+    mocks.payments.mockResolvedValue(
+      payments({ items: [registrato], paid_total: '10.00', remaining: '30.00' }),
+    )
+    renderAt('/waiter/table/2')
+    const list = await screen.findByRole('list', { name: 'Pagamenti' })
+    const row = within(list).getByRole('listitem')
+    expect(row).toHaveTextContent('Cliente alla cassa')
+    expect(row).toHaveTextContent('Importo · 2 persone')
+    expect(row).toHaveTextContent('Registrato da marco')
   })
 })

@@ -362,6 +362,17 @@ def test_storico_alla_romana_elenca_i_piatti_del_tavolo(client, db, customer_hea
     assert {(i["name"], i["quantity"]) for i in voce["items"]} == {("Pizza", 2), ("Birra", 3)}
 
 
+def test_storico_dividi_per_x_elenca_i_piatti_del_tavolo(client, db, customer_header):
+    header, anna = customer_header()
+    s = _sessione(db, numero=4)
+    _piatto(db, s, "Pizza", "Pizze", "8.50", quantita=2)
+    _pagamento(db, s, anna, PaymentMode.SPLIT, "8.50")
+
+    voce = client.get("/api/customer/payments", headers=header).json()[0]
+    assert voce["mode"] == "SPLIT"
+    assert [(i["name"], i["quantity"]) for i in voce["items"]] == [("Pizza", 2)]
+
+
 # --- collegamento dei pagamenti all account ---------------------------------------------------
 
 TOKEN_TAVOLO = "token-del-tavolo"

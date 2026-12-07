@@ -1,6 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { PaymentMode, PublicSession, PublicTable } from '../api/client'
+import { api, type PublicSession, type PublicTable } from '../api/client'
 import { loginUrl } from '../account/redirect'
 import { parseMoney } from '../lib/money'
 import { Icon, type IconName } from '../ui/Icon'
@@ -220,112 +221,6 @@ export function Welcome({
   )
 }
 
-// ============ SCELTA DELLA MODALITÀ (solo il primo) ============
-
-type ModeCardProps = {
-  title: string
-  sub: string
-  icon: IconName
-  lines: string[]
-  disabled: boolean
-  onClick: () => void
-}
-
-function ModeCard({ title, sub, icon, lines, disabled, onClick }: ModeCardProps) {
-  return (
-    <button
-      type="button"
-      className="card pressable"
-      disabled={disabled}
-      onClick={onClick}
-      style={{
-        textAlign: 'left',
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        cursor: 'pointer',
-        border: '1.5px solid var(--border)',
-        background: 'var(--surface-2)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 14,
-            background: 'var(--accent-tint)',
-            color: 'var(--accent-deep)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name={icon} size={24} />
-        </div>
-        <div>
-          <h3 style={{ fontSize: 18 }}>{title}</h3>
-          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>{sub}</p>
-        </div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {lines.map((line) => (
-          <div key={line} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--text-2)' }}>
-            <Icon name="check" size={14} style={{ color: 'var(--ok)' }} /> {line}
-          </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent)', fontWeight: 700, fontSize: 14, marginTop: 2 }}>
-        Scegli <Icon name="arrow" size={16} />
-      </div>
-    </button>
-  )
-}
-
-export function ChooseMode({
-  coperti,
-  pending,
-  error,
-  onChoose,
-}: {
-  coperti: number
-  pending: boolean
-  error: string | null
-  onChoose: (mode: PaymentMode) => void
-}) {
-  return (
-    <Screen>
-      <Head title="Come dividiamo?" sub="Sei il primo del tavolo: scegli per tutti come dividere il conto." />
-      <Body>
-        <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <ModeCard
-            title="Alla romana"
-            sub="Conto diviso in parti uguali"
-            icon="split"
-            lines={[`Totale ÷ ${coperti} coperti`, 'Veloce e senza pensieri', 'Ognuno paga la stessa quota']}
-            disabled={pending}
-            onClick={() => onChoose('ROMANA')}
-          />
-          <ModeCard
-            title="Il proprio conto"
-            sub="Ognuno paga ciò che ha consumato"
-            icon="receipt"
-            lines={['Selezioni i tuoi piatti', 'Pago solo il mio', 'Ideale se avete ordinato diverso']}
-            disabled={pending}
-            onClick={() => onChoose('OWN')}
-          />
-        </div>
-        <ErrorNote message={error} />
-        <p style={{ fontSize: 12.5, color: 'var(--text-3)', textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
-          La modalità vale per tutto il tavolo. Il <b>metodo</b> (online o alla cassa) lo sceglie
-          ognuno.
-        </p>
-      </Body>
-    </Screen>
-  )
-}
-
 // ============ TAVOLO (schermata principale) ============
 
 export function Hub({
@@ -336,6 +231,7 @@ export function Hub({
   account,
   onLogout,
   onPay,
+  onChooseSplit,
   onChooseOwn,
 }: {
   table: PublicTable
@@ -346,23 +242,21 @@ export function Hub({
   account: boolean
   onLogout: () => void
   onPay: () => void
+  onChooseSplit: () => void
   onChooseOwn: () => void
 }) {
-  const mode = session.payment_mode
   const progress = tableProgress(session)
   const total = parseMoney(session.total)
   const share = session.next_share === null ? null : parseMoney(session.next_share)
   const hasFreeItems = session.items.some((item) => remaining(item) > 0)
   const dishes = session.items.reduce((sum, item) => sum + item.quantity, 0)
 
-  const paidLabel =
-    mode === 'OWN' ? (
-      <>
-        <Money cents={parseMoney(session.paid_total)} /> di <Money cents={total} />
-      </>
-    ) : (
-      `${session.payments.length} di ${session.coperti} quote saldate`
-    )
+  const paidLabel = (
+    <>
+      <Money cents={parseMoney(session.paid_total)} /> di <Money cents={total} />
+    </>
+  )
+  const left = session.people_left
 
   return (
     <Screen>
@@ -387,7 +281,9 @@ export function Hub({
           <Progress value={progress} label="Avanzamento del pagamento del tavolo" />
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 13 }}>
             <span style={{ color: 'var(--text-2)' }}>{paidLabel}</span>
-            <span style={{ color: 'var(--text-3)' }}>{mode === 'ROMANA' ? 'Alla romana' : 'Proprio conto'}</span>
+            <span style={{ color: 'var(--text-3)' }}>
+              {left === 1 ? 'Manca 1 persona' : `Mancano ${left} persone`}
+            </span>
           </div>
           {session.payments.length > 0 && (
             <ul style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap', listStyle: 'none', padding: 0, marginBottom: 0 }}>
@@ -462,17 +358,15 @@ export function Hub({
           >
             <span className="eyebrow">La tua quota</span>
             <div className="display tnum" style={{ fontSize: 48, lineHeight: 1.1, margin: '8px 0 6px' }}>
-              {mode === 'ROMANA' && share !== null ? <Money cents={share} animate /> : null}
-              {mode === 'OWN' && <span style={{ fontSize: 18 }}>da definire</span>}
-              {mode === 'ROMANA' && share === null && <span style={{ fontSize: 18 }}>—</span>}
+              {share !== null ? <Money cents={share} animate /> : <span style={{ fontSize: 18 }}>—</span>}
             </div>
             <QuotaAction
-              mode={mode}
               total={total}
-              coperti={session.coperti}
+              parts={session.parts}
               canPayShare={share !== null}
               hasFreeItems={hasFreeItems}
               onPay={onPay}
+              onChooseSplit={onChooseSplit}
               onChooseOwn={onChooseOwn}
             />
           </section>
@@ -507,54 +401,119 @@ export function Hub({
 }
 
 function QuotaAction({
-  mode,
   total,
-  coperti,
+  parts,
   canPayShare,
   hasFreeItems,
   onPay,
+  onChooseSplit,
   onChooseOwn,
 }: {
-  mode: PaymentMode | null
   total: number
-  coperti: number
+  parts: number
   canPayShare: boolean
   hasFreeItems: boolean
   onPay: () => void
+  onChooseSplit: () => void
   onChooseOwn: () => void
 }): ReactNode {
   const note = (text: ReactNode) => (
     <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 18 }}>{text}</p>
   )
-  const button = (label: string, onClick: () => void) => (
-    <button type="button" className="btn btn--block btn--lg" onClick={onClick}>
-      {label} <Icon name="arrow" size={18} />
-    </button>
-  )
 
   if (total === 0) {
     return note('Ancora nessun ordine: il conto comparirà quando il cameriere inserirà i piatti.')
   }
-  if (mode === 'OWN') {
-    return hasFreeItems ? (
-      <>
-        {note('Seleziona i piatti che hai consumato')}
-        {button('Scegli i tuoi piatti', onChooseOwn)}
-      </>
-    ) : (
-      note('Tutti i piatti sono già stati pagati.')
-    )
-  }
-  if (!canPayShare) return note('Tutte le quote del tavolo sono già state assegnate.')
+  if (!canPayShare) return note('Il conto è già coperto.')
   return (
     <>
       {note(
         <>
-          Totale <Money cents={total} /> ÷ {coperti} coperti
+          Totale <Money cents={total} /> diviso in {parts} parti
         </>,
       )}
-      {button('Paga la tua quota', onPay)}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <button type="button" className="btn btn--block btn--lg" onClick={onPay}>
+          Paga la tua quota <Icon name="arrow" size={18} />
+        </button>
+        <button type="button" className="btn btn--ghost btn--block" onClick={onChooseSplit}>
+          <Icon name="split" size={18} /> Dividi per un altro numero
+        </button>
+        {hasFreeItems && (
+          <button type="button" className="btn btn--ghost btn--block" onClick={onChooseOwn}>
+            <Icon name="receipt" size={18} /> Scegli i tuoi piatti
+          </button>
+        )}
+      </div>
     </>
+  )
+}
+
+// ============ DIVIDI PER X ============
+
+export function SplitSelect({
+  tableId,
+  token,
+  peoplePaid,
+  initialParts,
+  onBack,
+  onContinue,
+}: {
+  tableId: number
+  token: string
+  /** Persone che hanno già pagato: le parti devono essere di più. */
+  peoplePaid: number
+  initialParts: number
+  onBack: () => void
+  onContinue: (parts: number, cents: number) => void
+}) {
+  const [parts, setParts] = useState(initialParts)
+  // La quota la calcola il server: qui si chiede soltanto.
+  const quote = useQuery({
+    queryKey: ['quote', tableId, parts],
+    queryFn: ({ signal }) => api.table.quote(tableId, token, 'SPLIT', parts, signal),
+    placeholderData: (previous) => previous,
+    retry: false,
+  })
+  const amount = quote.data?.parts === parts ? parseMoney(quote.data.amount) : null
+  return (
+    <Screen>
+      <Head
+        title="Dividi per…"
+        sub="In quante parti dividere il conto? Anche se siete di più al tavolo."
+        onBack={onBack}
+      />
+      <Body>
+        <section className="card card--hero pop" style={{ padding: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="eyebrow">Parti</span>
+            <Stepper label="parti" value={parts} min={peoplePaid + 1} max={100} onChange={setParts} />
+          </div>
+          <div className="display tnum" style={{ fontSize: 48, lineHeight: 1.1, margin: '18px 0 6px' }}>
+            {amount === null ? <span style={{ fontSize: 18 }}>—</span> : <Money cents={amount} />}
+          </div>
+          <p style={{ fontSize: 13, color: 'var(--text-2)' }}>
+            {peoplePaid > 0
+              ? `Hanno già pagato ${peoplePaid} ${peoplePaid === 1 ? 'persona' : 'persone'}: questa è la tua parte del residuo.`
+              : 'Questa è la tua parte del conto.'}
+          </p>
+          <ErrorNote message={quote.error ? quote.error.message : null} />
+        </section>
+        <p style={{ fontSize: 12.5, color: 'var(--text-3)', textAlign: 'center', marginTop: 16, lineHeight: 1.5 }}>
+          Chi paga dopo di te alla romana userà le stesse parti.
+        </p>
+      </Body>
+      <Footer>
+        <button
+          type="button"
+          className="btn btn--block btn--lg"
+          disabled={amount === null}
+          onClick={() => amount !== null && onContinue(parts, amount)}
+        >
+          Continua <Icon name="arrow" size={18} />
+        </button>
+      </Footer>
+    </Screen>
   )
 }
 
@@ -564,6 +523,7 @@ export function OwnSelect({
   items,
   selection,
   totalCents,
+  limitCents,
   onChange,
   onBack,
   onContinue,
@@ -571,11 +531,14 @@ export function OwnSelect({
   items: PublicSession['items']
   selection: Selection
   totalCents: number
+  /** Quanto resta da pagare al tavolo: oltre non si può selezionare. */
+  limitCents: number
   onChange: (itemId: number, quantity: number) => void
   onBack: () => void
   onContinue: () => void
 }) {
   const free = items.filter((item) => remaining(item) > 0)
+  const over = totalCents > limitCents
   return (
     <Screen>
       <Head
@@ -612,7 +575,17 @@ export function OwnSelect({
           <span style={{ color: 'var(--text-2)' }}>Il tuo totale</span>
           <Money cents={totalCents} style={{ fontWeight: 700, fontSize: 18 }} />
         </div>
-        <button type="button" className="btn btn--block btn--lg" disabled={totalCents <= 0} onClick={onContinue}>
+        {over && (
+          <p role="alert" style={{ fontSize: 13, color: 'var(--danger-deep)', fontWeight: 600, marginBottom: 10 }}>
+            Il conto ha ancora <Money cents={limitCents} /> da pagare: scegli meno piatti.
+          </p>
+        )}
+        <button
+          type="button"
+          className="btn btn--block btn--lg"
+          disabled={totalCents <= 0 || over}
+          onClick={onContinue}
+        >
           Continua <Icon name="arrow" size={18} />
         </button>
       </Footer>

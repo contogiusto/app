@@ -6,7 +6,8 @@ import { Icon } from '../ui/Icon'
 import { CenterMessage } from '../ui/layout'
 import { Initial, Money, Progress } from '../ui/primitives'
 import { CloseDialog } from './CloseDialog'
-import { modeLabel, paidRatio } from './logic'
+import { CashierDialog } from './CashierDialog'
+import { paidRatio, paymentModeLabel } from './logic'
 import { MenuPicker } from './MenuPicker'
 import { ErrorNote } from './parts'
 import { useRefresh, useSessionData } from './queries'
@@ -27,6 +28,7 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
   const refresh = useRefresh()
   const [picking, setPicking] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [cashier, setCashier] = useState(false)
 
   const remove = useMutation({
     mutationFn: (itemId: number) => api.staff.orders.remove(sessionId, itemId),
@@ -42,7 +44,7 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
     return <CenterMessage role="alert" icon="lock" title="Sessione non disponibile" body={session.error?.message} />
   }
 
-  const { coperti, payment_mode: mode } = session.data
+  const { coperti } = session.data
   const closed = session.data.status === 'CLOSED'
   const payList = payments.data?.items ?? []
   const hasPayments = payList.length > 0
@@ -76,7 +78,6 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
               <span className="dot" />
               {closed ? 'Chiusa' : 'Aperta'}
             </span>
-            <span className="chip">{modeLabel(mode)}</span>
           </div>
           <div style={{ display: 'flex', gap: 16, marginTop: 7, fontSize: 13, color: 'var(--text-3)' }}>
             <span>{coperti} coperti</span>
@@ -109,8 +110,6 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
           paidCents={parseMoney(payments.data.paid_total)}
           remainingCents={parseMoney(payments.data.remaining)}
           payments={payList}
-          coperti={coperti}
-          mode={mode}
         />
       )}
 
@@ -193,7 +192,14 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
         </div>
 
         <div>
-          <h3 style={{ fontSize: 15, marginBottom: 12 }}>Pagamenti</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <h3 style={{ fontSize: 15 }}>Pagamenti</h3>
+            {!closed && payments.data && parseMoney(payments.data.remaining) > 0 && (
+              <button type="button" className="btn btn--ghost" onClick={() => setCashier(true)}>
+                <Icon name="cash" size={16} /> Registra alla cassa
+              </button>
+            )}
+          </div>
           {payments.data && !hasPayments && (
             <p className="card" style={{ padding: 22, textAlign: 'center', color: 'var(--text-3)', fontSize: 13.5 }}>
               Ancora nessun pagamento.
@@ -214,6 +220,15 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
         </div>
       </div>
 
+      {cashier && payments.data && (
+        <CashierDialog
+          sessionId={sessionId}
+          tableNumber={table.number}
+          remainingCents={parseMoney(payments.data.remaining)}
+          items={items}
+          onClose={() => setCashier(false)}
+        />
+      )}
       {picking && <MenuPicker sessionId={sessionId} onClose={() => setPicking(false)} />}
       {closing && (
         <CloseDialog
@@ -232,12 +247,10 @@ type BillProps = {
   paidCents: number
   remainingCents: number
   payments: PaymentOut[]
-  coperti: number
-  mode: 'ROMANA' | 'OWN' | null
 }
 
 /** Quanto del conto è coperto. Le cifre le calcola il server: qui si mostrano soltanto. */
-function BillStrip({ totalCents, paidCents, remainingCents, payments, coperti, mode }: BillProps) {
+function BillStrip({ totalCents, paidCents, remainingCents, payments }: BillProps) {
   const toConfirm = payments.filter((p) => p.status === 'CASH').length
   return (
     <div
@@ -266,11 +279,6 @@ function BillStrip({ totalCents, paidCents, remainingCents, payments, coperti, m
           <span style={{ color: 'var(--text-3)' }}>Residuo </span>
           <Money cents={remainingCents} style={{ fontWeight: 700 }} />
         </div>
-        {mode === 'ROMANA' && (
-          <span className="tnum">
-            {payments.length} / {coperti} quote
-          </span>
-        )}
         {toConfirm > 0 && (
           <span className="chip chip--warn" style={{ padding: '2px 9px' }}>
             {toConfirm} {toConfirm === 1 ? 'contante' : 'contanti'} da confermare
@@ -298,8 +306,14 @@ function PaymentRow({
         <div style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{payment.customer_nickname}</div>
         <div style={{ fontSize: 11.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
           <Icon name={online ? 'card' : 'cash'} size={12} />
-          {online ? 'Online' : 'Alla cassa'}
+          {online ? 'Online' : 'Alla cassa'} · {paymentModeLabel(payment.mode)}
+          {payment.people > 1 && ` · ${payment.people} persone`}
         </div>
+        {payment.recorded_by_username && (
+          <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+            Registrato da {payment.recorded_by_username}
+          </div>
+        )}
       </div>
       <Money cents={parseMoney(payment.amount)} style={{ fontWeight: 700, fontSize: 14 }} />
       {payment.status === 'COMPLETED' && (

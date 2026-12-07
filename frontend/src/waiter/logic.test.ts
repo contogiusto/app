@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuItemOut } from '../api/client'
-import { groupByCategory, modeLabel, paidRatio } from './logic'
+import { groupByCategory, paidRatio, paymentModeLabel } from './logic'
 
 const dish = (id: number, category: string, available = true): MenuItemOut => ({
   id,
@@ -33,10 +33,11 @@ describe('paidRatio', () => {
   })
 })
 
-describe('modeLabel', () => {
-  it('nomina le modalità e quella ancora da scegliere', () => {
-    expect(modeLabel('ROMANA')).toBe('Alla romana')
-    expect(modeLabel('OWN')).toBe('Proprio conto')
-    expect(modeLabel(null)).toBe('Modalità da scegliere')
+describe('paymentModeLabel', () => {
+  it('nomina il modo di ogni pagamento', () => {
+    expect(paymentModeLabel('ROMANA')).toBe('Alla romana')
+    expect(paymentModeLabel('SPLIT')).toBe('Diviso per parti')
+    expect(paymentModeLabel('OWN')).toBe('Propri piatti')
+    expect(paymentModeLabel('AMOUNT')).toBe('Importo')
   })
 })

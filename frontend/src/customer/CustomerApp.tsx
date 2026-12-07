@@ -3,12 +3,20 @@ import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAccount } from '../account/account'
 import { loginUrl } from '../account/redirect'
-import { ApiError, api, type PaymentIn, type PaymentMode } from '../api/client'
+import { ApiError, api, type PaymentIn } from '../api/client'
 import { parseMoney } from '../lib/money'
 import { CenterMessage } from '../ui/layout'
 import './customer.css'
-import { fullName, ownTotalCents, toPaymentItems, type Selection } from './logic'
-import { ChooseMode, EntryChoice, Hub, Method, OwnSelect, Processing, Settled, Welcome } from './screens'
+import {
+  fullName,
+  ownTotalCents,
+  remainingCents,
+  toDecimal,
+  toPaymentItems,
+  type PayMode,
+  type Selection,
+} from './logic'
+import { EntryChoice, Hub, Method, OwnSelect, Processing, Settled, SplitSelect, Welcome } from './screens'
 import {
   clearIdentity,
   loadGuest,
@@ -22,7 +30,7 @@ import {
   type MyPayment,
 } from './storage'
 
-type Step = 'choice' | 'welcome' | 'mode' | 'table' | 'own' | 'method'
+type Step = 'choice' | 'welcome' | 'table' | 'own' | 'split' | 'method'
 
 const POLL_MS = 3000
 
@@ -62,6 +70,9 @@ export function CustomerApp() {
   const [step, setStep] = useState<Step | null>(null)
   const [selection, setSelection] = useState<Selection>({})
   const [paying, setPaying] = useState<PaymentIn['method'] | null>(null)
+  // Come sta pagando questa persona (default: la quota alla romana) e, per "dividi per", la scelta fatta.
+  const [payMode, setPayMode] = useState<PayMode>('ROMANA')
+  const [split, setSplit] = useState<{ parts: number; cents: number } | null>(null)
 
   // Ricorda l'identità dell'account come si fa con "join": al ricaricamento è già a posto.
   const sessionId = view.data?.session?.id
@@ -69,14 +80,6 @@ export function CustomerApp() {
     if (!accountName || sessionId === undefined) return
     saveIdentity(tableId, { sessionId, name: accountName, account: true })
   }, [tableId, sessionId, accountName])
-
-  const setMode = useMutation({
-    mutationFn: (mode: PaymentMode) => api.table.setMode(tableId, token as string, mode),
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKey, data)
-      setStep('table')
-    },
-  })
 
   const pay = useMutation({
     mutationFn: (payment: PaymentIn) => api.table.pay(tableId, token as string, payment),
@@ -90,6 +93,8 @@ export function CustomerApp() {
       saveMyPayment(tableId, record)
       setMyPayment(record)
       setSelection({})
+      setPayMode('ROMANA')
+      setSplit(null)
       setStep('table')
     },
     onSettled: () => {
@@ -175,20 +180,22 @@ export function CustomerApp() {
         })()
 
   const current: Step =
-    step ?? (me ? (session.payment_mode ? 'table' : 'mode') : chosenGuest ? 'welcome' : 'choice')
+    step ?? (me ? 'table' : chosenGuest ? 'welcome' : 'choice')
   const ownCents = ownTotalCents(session.items, selection)
   const amountCents =
-    session.payment_mode === 'OWN'
+    payMode === 'OWN'
       ? ownCents
-      : session.next_share === null
-        ? 0
-        : parseMoney(session.next_share)
+      : payMode === 'SPLIT'
+        ? (split?.cents ?? 0)
+        : session.next_share === null
+          ? 0
+          : parseMoney(session.next_share)
 
   const join = (name: string) => {
     const next = { sessionId: session.id, name }
     saveIdentity(tableId, next)
     setIdentity(next)
-    setStep(session.payment_mode ? 'table' : 'mode')
+    setStep('table')
   }
 
   // Il percorso di ritorno è sempre quello completo del tavolo, token compreso.
@@ -211,10 +218,14 @@ export function CustomerApp() {
   const submit = (method: PaymentIn['method']) => {
     if (!me) return
     setPaying(method)
+    // `expected_amount`: la cifra che la persona sta vedendo; se nel frattempo è cambiata il server rifiuta.
     pay.mutate({
       method,
       customer_nickname: me,
-      ...(session.payment_mode === 'OWN' ? { items: toPaymentItems(selection) } : {}),
+      mode: payMode,
+      expected_amount: toDecimal(amountCents),
+      ...(payMode === 'OWN' ? { items: toPaymentItems(selection) } : {}),
+      ...(payMode === 'SPLIT' && split ? { split_count: split.parts } : {}),
     })
   }
 
@@ -235,14 +246,6 @@ export function CustomerApp() {
       {current === 'welcome' && (
         <Welcome restaurantName={table.restaurant_name} tableNumber={table.table_number} onJoin={join} />
       )}
-      {current === 'mode' && (
-        <ChooseMode
-          coperti={session.coperti}
-          pending={setMode.isPending}
-          error={error(setMode)}
-          onChoose={(mode) => setMode.mutate(mode)}
-        />
-      )}
       {current === 'table' && me && (
         <Hub
           table={table}
@@ -251,8 +254,18 @@ export function CustomerApp() {
           mine={mine}
           account={accountName !== null}
           onLogout={leaveAccount}
-          onPay={() => setStep('method')}
-          onChooseOwn={() => setStep('own')}
+          onPay={() => {
+            setPayMode('ROMANA')
+            setStep('method')
+          }}
+          onChooseSplit={() => {
+            setPayMode('SPLIT')
+            setStep('split')
+          }}
+          onChooseOwn={() => {
+            setPayMode('OWN')
+            setStep('own')
+          }}
         />
       )}
       {current === 'own' && (
@@ -260,9 +273,23 @@ export function CustomerApp() {
           items={session.items}
           selection={selection}
           totalCents={ownCents}
+          limitCents={remainingCents(session)}
           onChange={(id, quantity) => setSelection((prev) => ({ ...prev, [id]: quantity }))}
           onBack={() => setStep('table')}
           onContinue={() => setStep('method')}
+        />
+      )}
+      {current === 'split' && (
+        <SplitSelect
+          tableId={tableId}
+          token={token as string}
+          peoplePaid={session.people_paid}
+          initialParts={Math.max(session.parts, session.people_paid + 1)}
+          onBack={() => setStep('table')}
+          onContinue={(parts, cents) => {
+            setSplit({ parts, cents })
+            setStep('method')
+          }}
         />
       )}
       {current === 'method' &&
@@ -275,7 +302,7 @@ export function CustomerApp() {
             error={error(pay)}
             onBack={() => {
               pay.reset()
-              setStep(session.payment_mode === 'OWN' ? 'own' : 'table')
+              setStep(payMode === 'OWN' ? 'own' : payMode === 'SPLIT' ? 'split' : 'table')
             }}
             onPay={submit}
           />

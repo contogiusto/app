@@ -13,7 +13,7 @@ import { CustomerApp } from './CustomerApp'
 
 const mocks = vi.hoisted(() => ({
   view: vi.fn(),
-  setMode: vi.fn(),
+  quote: vi.fn(),
   pay: vi.fn(),
 }))
 
@@ -27,10 +27,13 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   status: 'OPEN',
   coperti: 4,
   payment_mode: null,
+  parts: 4,
+  people_paid: 0,
+  people_left: 4,
   total: '40.00',
   paid_total: '0.00',
   remaining: '40.00',
-  next_share: null,
+  next_share: '10.00',
   items: [
     {
       id: 1,
@@ -214,11 +217,11 @@ describe('scelta iniziale', () => {
 })
 
 describe('cliente collegato', () => {
-  it('salta scelta e nome, e va alla modalità', async () => {
+  it('salta scelta e nome, e va al tavolo', async () => {
     logIn()
     mocks.view.mockResolvedValue(view(session()))
     renderAt()
-    expect(await screen.findByText('Come dividiamo?')).toBeInTheDocument()
+    expect(await screen.findByText('La tua quota')).toBeInTheDocument()
     expect(screen.queryByText('Come vuoi entrare?')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument()
   })
@@ -235,6 +238,8 @@ describe('cliente collegato', () => {
     expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
       method: 'ONLINE',
       customer_nickname: 'Marta Bianchi',
+      mode: 'ROMANA',
+      expected_amount: '10.00',
     })
     expect(JSON.parse(localStorage.getItem('cg:5:identity') as string)).toEqual({
       sessionId: 7,

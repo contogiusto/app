@@ -503,6 +503,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/tables/{table_id}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anteprima
+         * @description Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il
+         *     server, il frontend non rifà i conti.
+         */
+        get: operations["anteprima_api_public_tables__table_id__quote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions": {
         parameters: {
             query?: never;
@@ -551,6 +572,26 @@ export interface paths {
         get: operations["leggi_sessione_api_sessions__session_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/cashier-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra Alla Cassa
+         * @description Il cameriere registra chi ha pagato direttamente alla cassa (voci o importo libero).
+         */
+        post: operations["registra_alla_cassa_api_sessions__session_id__cashier_payments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -756,6 +797,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CashierPaymentIn
+         * @description Pagamento registrato dal cameriere alla cassa: voci OPPURE importo libero.
+         */
+        CashierPaymentIn: {
+            /** Amount */
+            amount?: number | string | null;
+            /** Items */
+            items?: components["schemas"]["PaymentItemIn"][] | null;
+            /**
+             * People
+             * @default 1
+             */
+            people: number;
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -960,6 +1016,11 @@ export interface components {
             menu_item_id: number;
             /** Name */
             name: string;
+            /**
+             * Paid Quantity
+             * @default 0
+             */
+            paid_quantity: number;
             /** Quantity */
             quantity: number;
             /** Unit Price */
@@ -996,9 +1057,14 @@ export interface components {
         PaymentIn: {
             /** Customer Nickname */
             customer_nickname: string;
+            /** Expected Amount */
+            expected_amount?: number | string | null;
             /** Items */
             items?: components["schemas"]["PaymentItemIn"][] | null;
             method: components["schemas"]["PaymentMethod"];
+            mode?: components["schemas"]["PaymentMode"] | null;
+            /** Split Count */
+            split_count?: number | null;
         };
         /** PaymentItemIn */
         PaymentItemIn: {
@@ -1024,10 +1090,11 @@ export interface components {
         PaymentMethod: "ONLINE" | "CASH";
         /**
          * PaymentMode
-         * @description Scelta di tutto il tavolo: ROMANA divide per coperti, OWN ognuno i propri piatti.
+         * @description Come paga un singolo pagamento (ADR 0003): ROMANA = quota del conto, SPLIT = dividi per X
+         *     (imposta le parti del tavolo), OWN = propri piatti, AMOUNT = importo libero (solo cassa).
          * @enum {string}
          */
-        PaymentMode: "ROMANA" | "OWN";
+        PaymentMode: "ROMANA" | "OWN" | "SPLIT" | "AMOUNT";
         /** PaymentOut */
         PaymentOut: {
             /** Amount */
@@ -1038,6 +1105,13 @@ export interface components {
             id: number;
             method: components["schemas"]["PaymentMethod"];
             mode: components["schemas"]["PaymentMode"];
+            /**
+             * People
+             * @default 1
+             */
+            people: number;
+            /** Recorded By Username */
+            recorded_by_username?: string | null;
             /** Session Id */
             session_id: number;
             status: components["schemas"]["PaymentStatus"];
@@ -1095,9 +1169,15 @@ export interface components {
             next_share: string | null;
             /** Paid Total */
             paid_total: string;
+            /** Parts */
+            parts: number;
             payment_mode: components["schemas"]["PaymentMode"] | null;
             /** Payments */
             payments: components["schemas"]["PublicPaymentOut"][];
+            /** People Left */
+            people_left: number;
+            /** People Paid */
+            people_paid: number;
             /** Remaining */
             remaining: string;
             status: components["schemas"]["SessionStatus"];
@@ -1113,6 +1193,15 @@ export interface components {
             session: components["schemas"]["PublicSessionOut"] | null;
             /** Table Number */
             table_number: number;
+        };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Amount */
+            amount: string;
+            /** Parts */
+            parts: number;
+            /** People Left */
+            people_left: number;
         };
         /** RestaurantIn */
         RestaurantIn: {
@@ -2315,6 +2404,42 @@ export interface operations {
             };
         };
     };
+    anteprima_api_public_tables__table_id__quote_get: {
+        parameters: {
+            query: {
+                mode: components["schemas"]["PaymentMode"];
+                parts?: number | null;
+            };
+            header?: {
+                "x-table-token"?: string | null;
+            };
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     apri_sessione_api_sessions_post: {
         parameters: {
             query?: never;
@@ -2386,6 +2511,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registra_alla_cassa_api_sessions__session_id__cashier_payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashierPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
                 };
             };
             /** @description Validation Error */
