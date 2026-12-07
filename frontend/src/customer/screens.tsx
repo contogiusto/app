@@ -484,7 +484,8 @@ export function SplitSelect({
         onBack={onBack}
       />
       <Body>
-        <section className="card card--hero pop" style={{ padding: 22 }}>
+        {/* overflow: clip — con "hidden" il focus dei pulsanti può far scorrere la scheda di lato */}
+        <section className="card card--hero pop" style={{ padding: 22, overflow: 'clip' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="eyebrow">Parti</span>
             <Stepper label="parti" value={parts} min={peoplePaid + 1} max={100} onChange={setParts} />

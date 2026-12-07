@@ -1,7 +1,7 @@
 # 0005 — Pagamenti flessibili: dividi per X, modalità mista, cassa (design)
 
 - **Intent:** [docs/intents/0005-pagamenti-flessibili.md](../intents/0005-pagamenti-flessibili.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** [0003 — Il modo di pagare è del pagamento, non del tavolo](../adr/0003-modo-di-pagamento-per-pagamento.md)
 
 ## Contesto
@@ -68,16 +68,21 @@ Quote e residuo cambiano mentre il cliente guarda (altri pagano, il cameriere re
 
 ## Piano a task
 Test-first per la logica (`tdd`); un commit per task, file aggiunti per nome.
-- [ ] 1. **Docs prima del codice**: ADR 0003 e aggiornamento di `docs/domain.md` (modalità del pagamento, residuo, `parts`, cassa) — verifica: rilettura; `domain.md` e design coerenti.
-- [ ] 2. **Modelli e migration**: enum `SPLIT`/`AMOUNT`, colonne `parts`, `people`, `recorded_by`; migration rivista a mano (CHECK duplicati, vedi CLAUDE.md) — verifica: `alembic upgrade head` e `downgrade -1` su Postgres locale; `pytest` ancora verde sui test esistenti.
-- [ ] 3. **Nucleo in `payments.py`** (rosso→verde): `persone_pagate`, `parti`, `persone_mancanti`, quota ROMANA sul residuo, SPLIT con `parts`, tetto OWN al residuo, chiusura a residuo zero, `expected_amount` — verifica: test con lo scenario 4 coperti/100 €, 10 coperti con X=2, X ≤ persone pagate rifiutato, quote sub-centesimo, somma sempre = totale su una griglia di totali/coperti, vecchi test ROMANA/OWN adattati.
-- [ ] 4. **API pubblica**: `PaymentIn` (`mode`, `split_count`, `expected_amount`, compat `session.payment_mode`), `GET …/quote`, campi nuovi in `PublicSessionOut`, `PUT /mode` deprecato — verifica: test API con token QR; `/quote` rispetta rate limit e 404 uniforme; 409 su `expected_amount` diverso.
-- [ ] 5. **Cassa**: `POST …/cashier-payments`, `recorded_by`, `people`, `PaymentOut` — verifica: test (voci e importo, residuo superato → 409, sessione chiusa, chiusura automatica); caso in `tests/test_tenancy.py` che fallisce se si toglie il filtro; cliente → 401/403; non compare nello storico.
-- [ ] 6. **Concorrenza**: estendere `tests/test_concurrency.py` (mix romana/piatti/cassa in parallelo) — verifica: il test fallisce se si toglie il `FOR UPDATE`.
-- [ ] 7. **OpenAPI e tipi**: `export_openapi` e `npm run api:types` — verifica: `test_openapi_sync` verde.
-- [ ] 8. **Cliente (frontend)**: passo «Come vuoi pagare?», schermata dividi per X (con `/quote`), tetto al residuo per i piatti, gestione 409, `tableProgress` su importi; test Vitest in `CustomerApp.test.tsx`/`logic.test.ts` — verifica: test verdi; prova nel browser su telefono (stati vuoto/errore/caricamento, tastiera, bersagli ≥ 44 px) con skill `run`, `impeccable`/`emil-design-eng` per i dettagli.
-- [ ] 9. **Cameriere (frontend)**: dialogo «Registra pagamento alla cassa» (piatti/importo/persone), etichette nell'elenco; test in `WaiterApp.test.tsx` — verifica: test verdi; prova su tablet; il cliente vede il residuo aggiornato entro 3 s.
-- [ ] 10. **Allineamento finale**: `CLAUDE.md` (regole pagamenti, frontend, cassa), `PRODUCT.md` se cambia il posizionamento, storico cliente con le nuove etichette — verifica: Definition of Done di `sdlc.md`.
+- [x] 1. **Docs prima del codice**: ADR 0003 e aggiornamento di `docs/domain.md` (modalità del pagamento, residuo, `parts`, cassa) — verifica: rilettura; `domain.md` e design coerenti.
+- [x] 2. **Modelli e migration**: enum `SPLIT`/`AMOUNT`, colonne `parts`, `people`, `recorded_by`; migration rivista a mano (CHECK duplicati, vedi CLAUDE.md) — verifica: `alembic upgrade head` e `downgrade -1` su Postgres locale; `pytest` ancora verde sui test esistenti.
+- [x] 3. **Nucleo in `payments.py`** (rosso→verde): `persone_pagate`, `parti`, `persone_mancanti`, quota ROMANA sul residuo, SPLIT con `parts`, tetto OWN al residuo, chiusura a residuo zero, `expected_amount` — verifica: test con lo scenario 4 coperti/100 €, 10 coperti con X=2, X ≤ persone pagate rifiutato, quote sub-centesimo, somma sempre = totale su una griglia di totali/coperti, vecchi test ROMANA/OWN adattati.
+- [x] 4. **API pubblica**: `PaymentIn` (`mode`, `split_count`, `expected_amount`, compat `session.payment_mode`), `GET …/quote`, campi nuovi in `PublicSessionOut`, `PUT /mode` deprecato — verifica: test API con token QR; `/quote` rispetta rate limit e 404 uniforme; 409 su `expected_amount` diverso.
+- [x] 5. **Cassa**: `POST …/cashier-payments`, `recorded_by`, `people`, `PaymentOut` — verifica: test (voci e importo, residuo superato → 409, sessione chiusa, chiusura automatica); caso in `tests/test_tenancy.py` che fallisce se si toglie il filtro; cliente → 401/403; non compare nello storico.
+- [x] 6. **Concorrenza**: estendere `tests/test_concurrency.py` (mix romana/piatti/cassa in parallelo) — verifica: il test fallisce se si toglie il `FOR UPDATE`.
+- [x] 7. **OpenAPI e tipi**: `export_openapi` e `npm run api:types` — verifica: `test_openapi_sync` verde.
+- [x] 8. **Cliente (frontend)**: passo «Come vuoi pagare?», schermata dividi per X (con `/quote`), tetto al residuo per i piatti, gestione 409, `tableProgress` su importi; test Vitest in `CustomerApp.test.tsx`/`logic.test.ts` — verifica: test verdi; prova nel browser su telefono (stati vuoto/errore/caricamento, tastiera, bersagli ≥ 44 px) con skill `run`, `impeccable`/`emil-design-eng` per i dettagli.
+- [x] 9. **Cameriere (frontend)**: dialogo «Registra pagamento alla cassa» (piatti/importo/persone), etichette nell'elenco; test in `WaiterApp.test.tsx` — verifica: test verdi; prova su tablet; il cliente vede il residuo aggiornato entro 3 s.
+- [x] 10. **Allineamento finale**: `CLAUDE.md` (regole pagamenti, frontend, cassa), `PRODUCT.md` se cambia il posizionamento, storico cliente con le nuove etichette — verifica: Definition of Done di `sdlc.md`.
+
+## Scostamenti dal piano
+- `GET /api/sessions/{id}/orders` ora dà `paid_quantity` per voce (serve alla cassa a piatti; non era nel design).
+- La modalità del pagamento nello storico cliente: ogni modo diverso da OWN mostra i piatti del tavolo.
+- Il branch parte da `feat/tema-segnaletica` (non da `main`) perché il tema non è ancora in `main`.
 
 ## Test e verifica
 | Criterio dell'intent | Evidenza |

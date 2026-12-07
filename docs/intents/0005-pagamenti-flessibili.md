@@ -22,32 +22,32 @@ Per: cliente al tavolo (1, 2) e cameriere (3).
 Verificabili da test (backend e frontend) e da una prova nell'app.
 
 **A. Dividi per X**
-- [ ] Il cliente può scegliere "dividi per X" con X intero (anche diverso dai coperti, es. 10 coperti e X = 2), maggiore delle persone che hanno già pagato e al massimo 100. Un X non valido è rifiutato con messaggio chiaro.
-- [ ] X è il numero **totale di parti** del conto: la quota è `residuo ÷ (X − persone già pagate)` in centesimi, per difetto; con una sola persona mancante è l'intero residuo. Il frontend mostra soltanto la quota calcolata dal server.
-- [ ] X può essere cambiato anche dopo che esistono pagamenti (purché maggiore delle persone già pagate): la quota si ricalcola sul residuo in quel momento.
-- [ ] Dopo X pagamenti (uno per parte) il conto risulta coperto al centesimo (nessun centesimo perso o in eccesso: chi paga per ultimo copre il resto).
+- [x] Il cliente può scegliere "dividi per X" con X intero (anche diverso dai coperti, es. 10 coperti e X = 2), maggiore delle persone che hanno già pagato e al massimo 100. Un X non valido è rifiutato con messaggio chiaro.
+- [x] X è il numero **totale di parti** del conto: la quota è `residuo ÷ (X − persone già pagate)` in centesimi, per difetto; con una sola persona mancante è l'intero residuo. Il frontend mostra soltanto la quota calcolata dal server.
+- [x] X può essere cambiato anche dopo che esistono pagamenti (purché maggiore delle persone già pagate): la quota si ricalcola sul residuo in quel momento.
+- [x] Dopo X pagamenti (uno per parte) il conto risulta coperto al centesimo (nessun centesimo perso o in eccesso: chi paga per ultimo copre il resto).
 
 **B. Modalità mista**
-- [ ] Il tavolo non ha più una modalità unica obbligatoria: ogni pagamento è `romana`, `dividi per X` o `propri piatti`, scelto da chi paga, e più modalità convivono nello stesso conto.
-- [ ] Scenario test: tavolo di 4 coperti, totale 100,00 €; A paga la quota alla romana (25,00), B paga solo i propri piatti (30,00); la quota alla romana di chi viene dopo è `residuo ÷ persone che mancano` = 45,00 ÷ 2 = 22,50, e chi paga per ultimo copre il resto.
-- [ ] "Persone che mancano" = coperti − persone che hanno già pagato, a prescindere dalla modalità usata; non scende mai sotto 1.
-- [ ] I piatti già pagati non sono selezionabili da altri; la quota alla romana non dà diritto a piatti specifici.
-- [ ] Il tavolo si chiude da solo quando il residuo è zero (con ogni combinazione di modalità), e **mai** prima; non è possibile pagare più del residuo.
-- [ ] Rimane vero: ordini e rimozioni si bloccano appena esiste un pagamento (409), come oggi.
-- [ ] Due pagamenti concorrenti non fanno superare il residuo né lo coprono due volte (la suite di concorrenza esistente resta verde ed è estesa al caso misto).
+- [x] Il tavolo non ha più una modalità unica obbligatoria: ogni pagamento è `romana`, `dividi per X` o `propri piatti`, scelto da chi paga, e più modalità convivono nello stesso conto.
+- [x] Scenario test: tavolo di 4 coperti, totale 100,00 €; A paga la quota alla romana (25,00), B paga solo i propri piatti (30,00); la quota alla romana di chi viene dopo è `residuo ÷ persone che mancano` = 45,00 ÷ 2 = 22,50, e chi paga per ultimo copre il resto.
+- [x] "Persone che mancano" = coperti − persone che hanno già pagato, a prescindere dalla modalità usata; non scende mai sotto 1.
+- [x] I piatti già pagati non sono selezionabili da altri; la quota alla romana non dà diritto a piatti specifici.
+- [x] Il tavolo si chiude da solo quando il residuo è zero (con ogni combinazione di modalità), e **mai** prima; non è possibile pagare più del residuo.
+- [x] Rimane vero: ordini e rimozioni si bloccano appena esiste un pagamento (409), come oggi.
+- [x] Due pagamenti concorrenti non fanno superare il residuo né lo coprono due volte (la suite di concorrenza esistente resta verde ed è estesa al caso misto).
 
 **C. Pagamento registrato dal cameriere**
-- [ ] Il cameriere (e l'ADMIN del ristorante) può registrare un pagamento alla cassa scegliendo le **voci** pagate oppure un **importo libero** fino al residuo e, se serve, per quante persone sta pagando (default 1); nessun nome da digitare: il pagamento è intestato a "Cliente alla cassa".
-- [ ] Il pagamento nasce già confermato (metodo cassa, nessun passo "da confermare") e concorre subito a residuo e chiusura.
-- [ ] Il pagamento appare nell'elenco pagamenti del tavolo, riconoscibile come "registrato dal cameriere" (e da quale utente).
-- [ ] Il cliente al tavolo vede il residuo aggiornato entro il polling di 3 s.
-- [ ] Un utente di un altro ristorante riceve 404; un cliente non può usare l'endpoint (401/403). Caso aggiunto a `tests/test_tenancy.py`.
-- [ ] Il pagamento registrato dal cameriere non è mai collegato a un account cliente e non compare in nessuno storico cliente.
+- [x] Il cameriere (e l'ADMIN del ristorante) può registrare un pagamento alla cassa scegliendo le **voci** pagate oppure un **importo libero** fino al residuo e, se serve, per quante persone sta pagando (default 1); nessun nome da digitare: il pagamento è intestato a "Cliente alla cassa".
+- [x] Il pagamento nasce già confermato (metodo cassa, nessun passo "da confermare") e concorre subito a residuo e chiusura.
+- [x] Il pagamento appare nell'elenco pagamenti del tavolo, riconoscibile come "registrato dal cameriere" (e da quale utente).
+- [x] Il cliente al tavolo vede il residuo aggiornato entro il polling di 3 s.
+- [x] Un utente di un altro ristorante riceve 404; un cliente non può usare l'endpoint (401/403). Caso aggiunto a `tests/test_tenancy.py`.
+- [x] Il pagamento registrato dal cameriere non è mai collegato a un account cliente e non compare in nessuno storico cliente.
 
 **Trasversali**
-- [ ] `docs/domain.md` e `CLAUDE.md` descrivono le nuove regole (la modalità non è più per tavolo); OpenAPI e tipi del frontend allineati.
-- [ ] Ruff, pytest, lint, test e build del frontend verdi; nessuna regressione sui test esistenti di ROMANA e OWN (anche se la forma del dato cambia, il comportamento per chi usa una sola modalità resta uguale).
-- [ ] Interfaccia provata su telefono (cliente) e tablet (cameriere): stati vuoto, errore e caricamento, tastiera, bersagli ≥ 44 px.
+- [x] `docs/domain.md` e `CLAUDE.md` descrivono le nuove regole (la modalità non è più per tavolo); OpenAPI e tipi del frontend allineati.
+- [x] Ruff, pytest, lint, test e build del frontend verdi; nessuna regressione sui test esistenti di ROMANA e OWN (anche se la forma del dato cambia, il comportamento per chi usa una sola modalità resta uguale).
+- [x] Interfaccia provata su telefono (cliente) e tablet (cameriere): stati vuoto, errore e caricamento, tastiera, bersagli ≥ 44 px.
 
 ## Fuori scope
 - Collegamento reale a un provider di pagamento (restano simulati, nessun form carta).
