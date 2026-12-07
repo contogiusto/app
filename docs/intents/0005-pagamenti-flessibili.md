@@ -1,9 +1,9 @@
 # 0005 — Pagamenti flessibili: dividi per X, modalità mista, cassa
 
-- **Stato:** in corso
+- **Stato:** completato
 - **Data:** 2026-12-07
 - **Design:** [docs/design/0005-pagamenti-flessibili.md](../design/0005-pagamenti-flessibili.md)
-- **PR:** (link, a lavoro finito)
+- **PR:** [#36](https://github.com/contogiusto/app/pull/36)
 
 ## Problema
 Oggi il tavolo ha **una sola modalità** (`ROMANA` o `OWN`), scelta dalla prima persona e valida per tutti. Mancano tre cose:
