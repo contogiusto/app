@@ -41,7 +41,7 @@ export function useSessionData(sessionId: number) {
 
 /** Il menu pubblico (solo piatti disponibili) cambia di rado: basta rileggerlo ogni tanto. */
 export const useMenu = () =>
-  useQuery({ queryKey: ['menu'], queryFn: api.menu, staleTime: 30_000 })
+  useQuery({ queryKey: ['waiter', 'menu'], queryFn: api.staff.menu.available, staleTime: 30_000 })
 
 /** Dopo una scrittura si rileggono subito tutti i dati della sala, senza aspettare il polling. */
 export function useRefresh() {

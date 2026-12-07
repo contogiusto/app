@@ -243,7 +243,6 @@ export const api = {
         authed<PaymentOut>(`/api/payments/${paymentId}/confirm`, { method: 'PUT' }),
     },
 
-    /** Il menu pubblico (solo piatti disponibili) è `api.menu()`; qui quello completo. */
     /** Utenti del proprio ristorante (solo ADMIN). */
     users: {
       list: () => authed<StaffUser[]>('/api/users'),
@@ -286,6 +285,8 @@ export const api = {
     },
 
     menu: {
+      /** Solo i piatti disponibili: per la comanda del cameriere (ADMIN e WAITER). */
+      available: () => authed<MenuItemOut[]>('/api/menu'),
       all: () => authed<MenuItemOut[]>('/api/menu/all'),
       create: (item: MenuItemIn) =>
         authed<MenuItemOut>('/api/menu', { method: 'POST', body: item }),

@@ -39,6 +39,7 @@ export function TablesScreen() {
         <p style={{ color: 'var(--text-2)' }}>Non ci sono tavoli: aggiungi il primo.</p>
       )}
       <ul
+        className="stagger"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(196px, 1fr))',

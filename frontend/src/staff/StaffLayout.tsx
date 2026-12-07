@@ -61,7 +61,7 @@ export function StaffLayout({ title, actions, children }: Props) {
         )}
       </header>
       <main className="scroll" style={{ flex: 1, overflow: 'auto', padding: '20px 22px' }}>
-        {children}
+        <div className="enter">{children}</div>
       </main>
     </div>
   )

@@ -70,7 +70,7 @@ export default function LoginScreen() {
             <Icon name="lock" size={16} style={{ color: 'var(--accent)' }} />
             <span className="eyebrow">Area staff</span>
           </div>
-          <h1 className="display" style={{ fontSize: 32, lineHeight: 1.15, marginBottom: 14 }}>
+          <h1 className="display" style={{ fontSize: 'clamp(38px, 10vw, 50px)', lineHeight: 1.02, marginBottom: 14 }}>
             Accedi.
           </h1>
           <p style={{ color: 'var(--text-2)', fontSize: 16, lineHeight: 1.45, marginBottom: 30 }}>
