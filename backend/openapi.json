@@ -1,6 +1,49 @@
 {
   "components": {
     "schemas": {
+      "CashierPaymentIn": {
+        "description": "Pagamento registrato dal cameriere alla cassa: voci OPPURE importo libero.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PaymentItemIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "people": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "title": "CashierPaymentIn",
+        "type": "object"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -640,6 +683,20 @@
             "title": "Customer Nickname",
             "type": "string"
           },
+          "expected_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Amount"
+          },
           "items": {
             "anyOf": [
               {
@@ -656,6 +713,29 @@
           },
           "method": {
             "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "split_count": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Count"
           }
         },
         "required": [
@@ -721,10 +801,12 @@
         "type": "string"
       },
       "PaymentMode": {
-        "description": "Scelta di tutto il tavolo: ROMANA divide per coperti, OWN ognuno i propri piatti.",
+        "description": "Come paga un singolo pagamento (ADR 0003): ROMANA = quota del conto, SPLIT = dividi per X\n(imposta le parti del tavolo), OWN = propri piatti, AMOUNT = importo libero (solo cassa).",
         "enum": [
           "ROMANA",
-          "OWN"
+          "OWN",
+          "SPLIT",
+          "AMOUNT"
         ],
         "title": "PaymentMode",
         "type": "string"
@@ -748,6 +830,22 @@
           },
           "mode": {
             "$ref": "#/components/schemas/PaymentMode"
+          },
+          "people": {
+            "default": 1,
+            "title": "People",
+            "type": "integer"
+          },
+          "recorded_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Username"
           },
           "session_id": {
             "title": "Session Id",
@@ -898,6 +996,10 @@
             "title": "Paid Total",
             "type": "string"
           },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
           "payment_mode": {
             "anyOf": [
               {
@@ -914,6 +1016,14 @@
             },
             "title": "Payments",
             "type": "array"
+          },
+          "people_left": {
+            "title": "People Left",
+            "type": "integer"
+          },
+          "people_paid": {
+            "title": "People Paid",
+            "type": "integer"
           },
           "remaining": {
             "title": "Remaining",
@@ -936,6 +1046,9 @@
           "paid_total",
           "remaining",
           "next_share",
+          "parts",
+          "people_paid",
+          "people_left",
           "items",
           "payments"
         ],
@@ -980,6 +1093,29 @@
           "session"
         ],
         "title": "PublicTableOut",
+        "type": "object"
+      },
+      "QuoteOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
+          "people_left": {
+            "title": "People Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "parts",
+          "people_left"
+        ],
+        "title": "QuoteOut",
         "type": "object"
       },
       "RestaurantIn": {
@@ -2976,6 +3112,89 @@
         ]
       }
     },
+    "/api/public/tables/{table_id}/quote": {
+      "get": {
+        "description": "Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il\nserver, il frontend non rifà i conti.",
+        "operationId": "anteprima_api_public_tables__table_id__quote_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PaymentMode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parts"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-table-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Table-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Anteprima",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/sessions": {
       "post": {
         "operationId": "apri_sessione_api_sessions_post",
@@ -3097,6 +3316,64 @@
         "summary": "Leggi Sessione",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/cashier-payments": {
+      "post": {
+        "description": "Il cameriere registra chi ha pagato direttamente alla cassa (voci o importo libero).",
+        "operationId": "registra_alla_cassa_api_sessions__session_id__cashier_payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashierPaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Registra Alla Cassa",
+        "tags": [
+          "payments"
         ]
       }
     },

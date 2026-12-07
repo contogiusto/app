@@ -155,6 +155,12 @@ def test_sessione_altrui_404(client, due, utenti):
     assert client.post(f"/api/sessions/{s}/close", headers=h).status_code == 404
     assert (
         client.post(
+            f"/api/sessions/{s}/cashier-payments", json={"amount": "1.00"}, headers=h
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
             f"/api/sessions/{s}/payments",
             json={"method": "CASH", "customer_nickname": "X"},
             headers=h,
@@ -419,3 +425,19 @@ def test_login_utente_disattivato_con_password_giusta_rifiutato(client, db, make
         json={"username": "mario", "password": "segreta-lunga-1", "restaurant": "da-gino"},
     )
     assert r.status_code == 401
+
+
+def test_cassa_solo_nella_propria_sessione(client, due, utenti):
+    a, _ = due
+    r = client.post(
+        f"/api/sessions/{a['sessione'].id}/cashier-payments",
+        json={"amount": "0.01"},
+        headers=utenti["waiter"],
+    )
+    assert r.status_code in (201, 409)  # la propria sessione è raggiungibile (409 se già coperta)
+    assert (
+        client.post(
+            f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "0.01"}
+        ).status_code
+        == 401
+    )

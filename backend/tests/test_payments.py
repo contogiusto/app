@@ -160,11 +160,16 @@ def test_romana_dopo_la_chiusura_409(client, db, nuova_sessione, piatto, waiter)
     assert _paga(client, s, waiter).status_code == 409
 
 
-def test_romana_importo_troppo_basso_409(client, db, nuova_sessione, piatto, waiter):
+def test_romana_quota_sotto_il_centesimo_paga_il_residuo(
+    client, db, nuova_sessione, piatto, waiter
+):
     s = nuova_sessione(4)
-    _ordina(db, s, piatto, 1, prezzo="0.03")  # 0.03 / 4 = 0.00
+    _ordina(db, s, piatto, 1, prezzo="0.03")  # 0.03 / 4 = 0.00: nessuno resta bloccato
     _modalita(client, s, "ROMANA", waiter)
-    assert _paga(client, s, waiter).status_code == 409
+    r = _paga(client, s, waiter)
+    assert r.status_code == 201
+    assert r.json()["amount"] == "0.03"
+    assert _stato(client, s, waiter) == "CLOSED"
 
 
 def test_metodo_online_completato_cassa_in_attesa(client, db, sessione, piatto, waiter):
@@ -294,3 +299,192 @@ def test_chiusura_forzata(client, db, sessione, piatto, waiter):
 def test_chiusura_forzata_richiede_staff_e_sessione(client, sessione, waiter):
     assert client.post(f"/api/sessions/{sessione.id}/close").status_code == 401
     assert client.post("/api/sessions/999999/close", headers=waiter).status_code == 404
+
+
+# --- modo per pagamento: dividi per X, modalità mista (intent 0005) -----------------------------
+
+
+def _paga_modo(client, sessione, header, modo, nome="Mario", metodo="ONLINE", **extra):
+    corpo = {"method": metodo, "customer_nickname": nome, "mode": modo, **extra}
+    return client.post(f"/api/sessions/{sessione.id}/payments", json=corpo, headers=header)
+
+
+def test_modo_nel_pagamento_senza_modalita_del_tavolo(client, db, sessione, piatto, waiter):
+    _ordina(db, sessione, piatto, 3)
+    r = _paga_modo(client, sessione, waiter, "ROMANA")
+    assert r.status_code == 201
+    assert r.json()["mode"] == "ROMANA"
+    assert r.json()["amount"] == "10.00"
+
+
+def test_scenario_misto_quattro_coperti(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    piatto_a = _ordina(db, s, piatto, 3, prezzo="10.00")  # 30
+    _ordina(db, s, piatto, 7, prezzo="10.00")  # +70 = 100
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "25.00"
+    voci = [{"order_item_id": piatto_a.id, "quantity": 3}]
+    assert _paga_modo(client, s, waiter, "OWN", items=voci).json()["amount"] == "30.00"
+    # residuo 45, persone mancanti 4 - 2 = 2
+    r = _paga_modo(client, s, waiter, "ROMANA")
+    assert r.json()["amount"] == "22.50"
+    r = _paga_modo(client, s, waiter, "ROMANA")  # una sola mancante: copre il resto
+    assert r.json()["amount"] == "22.50"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_dividi_per_x_diverso_dai_coperti(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(10)
+    _ordina(db, s, piatto, 10)  # 100.00
+    primo = _paga_modo(client, s, waiter, "SPLIT", split_count=2)
+    assert primo.json()["amount"] == "50.00"
+    assert _stato(client, s, waiter) == "OPEN"
+    secondo = _paga_modo(client, s, waiter, "ROMANA")  # le parti restano 2
+    assert secondo.json()["amount"] == "50.00"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_dividi_per_x_il_resto_va_all_ultimo(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(10)
+    _ordina(db, s, piatto, 1)  # 10.00 in 3 parti
+    importi = [
+        _paga_modo(client, s, waiter, "SPLIT", split_count=3).json()["amount"] for _ in "ABC"
+    ]
+    assert importi == ["3.33", "3.33", "3.34"]
+
+
+def test_dividi_per_x_si_puo_cambiare_dopo_i_pagamenti(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(10)
+    _ordina(db, s, piatto, 10)  # 100.00
+    _paga_modo(client, s, waiter, "SPLIT", split_count=4)  # 25
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=2)  # 75 residui, 1 mancante: 75
+    assert r.json()["amount"] == "75.00"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_dividi_per_x_non_valido(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 4)
+    assert _paga_modo(client, s, waiter, "SPLIT").status_code == 422  # manca X
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=0).status_code == 422
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=101).status_code == 422
+    _paga_modo(client, s, waiter, "SPLIT", split_count=3)
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=1)  # già pagata 1 persona
+    assert r.status_code == 422
+    assert "già pagato" in r.json()["detail"]
+
+
+def test_own_non_supera_il_residuo(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(2)
+    item = _ordina(db, s, piatto, 2)  # 20.00
+    _paga_modo(client, s, waiter, "SPLIT", split_count=3)  # 6.66 pagati; residuo 13.34
+    voci = [{"order_item_id": item.id, "quantity": 2}]
+    r = _paga_modo(client, s, waiter, "OWN", items=voci)
+    assert r.status_code == 409
+    assert "residuo" in r.json()["detail"]
+
+
+def test_expected_amount_diverso_409_e_giusto_passa(client, db, sessione, piatto, waiter):
+    _ordina(db, sessione, piatto, 3)  # quota 10.00
+    r = _paga_modo(client, sessione, waiter, "ROMANA", expected_amount="9.00")
+    assert r.status_code == 409
+    assert "ora paghi 10.00" in r.json()["detail"]
+    ok = _paga_modo(client, sessione, waiter, "ROMANA", expected_amount="10.00")
+    assert ok.status_code == 201
+
+
+def test_importo_libero_non_si_paga_da_qui(client, db, sessione, piatto, waiter):
+    _ordina(db, sessione, piatto)
+    assert _paga_modo(client, sessione, waiter, "AMOUNT").status_code == 422
+
+
+def test_conto_coperto_non_si_paga_di_nuovo(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(1)
+    _ordina(db, s, piatto)
+    assert _paga_modo(client, s, waiter, "ROMANA").status_code == 201
+    assert _paga_modo(client, s, waiter, "ROMANA").status_code == 409
+
+
+def test_somma_dei_pagamenti_sempre_uguale_al_totale(client, db, nuova_sessione, piatto, waiter):
+    for coperti, prezzo, x in [(3, "100.01", 3), (7, "99.99", 7), (6, "0.07", 4), (10, "5.55", 2)]:
+        s = nuova_sessione(coperti)
+        _ordina(db, s, piatto, 1, prezzo=prezzo)
+        pagati = []
+        while _stato(client, s, waiter) == "OPEN":
+            r = _paga_modo(client, s, waiter, "SPLIT", split_count=x)
+            if r.status_code != 201:  # più persone di X: chi resta paga il residuo
+                r = _paga_modo(client, s, waiter, "ROMANA")
+            assert r.status_code == 201, r.text
+            pagati.append(Decimal(r.json()["amount"]))
+        assert sum(pagati) == Decimal(prezzo)
+
+
+# --- cassa: pagamento registrato dal cameriere ---------------------------------------------
+
+
+def _cassa(client, sessione, header, **corpo):
+    return client.post(f"/api/sessions/{sessione.id}/cashier-payments", json=corpo, headers=header)
+
+
+def test_cassa_importo_libero(client, db, sessione, piatto, waiter):
+    _ordina(db, sessione, piatto, 3)  # 30.00
+    r = _cassa(client, sessione, waiter, amount="12.50")
+    assert r.status_code == 201
+    body = r.json()
+    assert body["amount"] == "12.50"
+    assert body["mode"] == "AMOUNT"
+    assert body["method"] == "CASH"
+    assert body["status"] == "COMPLETED"  # già confermato
+    assert body["customer_nickname"] == "Cliente alla cassa"
+    assert body["recorded_by_username"]
+    elenco = client.get(f"/api/sessions/{sessione.id}/payments", headers=waiter).json()
+    assert elenco["remaining"] == "17.50"
+    assert elenco["items"][0]["recorded_by_username"] == body["recorded_by_username"]
+
+
+def test_cassa_a_voci(client, db, sessione, piatto, waiter):
+    a = _ordina(db, sessione, piatto, 2)
+    _ordina(db, sessione, piatto, 1)
+    r = _cassa(client, sessione, waiter, items=[{"order_item_id": a.id, "quantity": 2}])
+    assert r.status_code == 201
+    assert r.json()["amount"] == "20.00"
+    assert r.json()["mode"] == "OWN"
+
+
+def test_cassa_non_supera_il_residuo_e_chiude(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(2)
+    _ordina(db, s, piatto, 1)
+    assert _cassa(client, s, waiter, amount="10.01").status_code == 409
+    assert _cassa(client, s, waiter, amount="10.00").status_code == 201
+    assert _stato(client, s, waiter) == "CLOSED"
+    assert _cassa(client, s, waiter, amount="1.00").status_code == 409
+
+
+def test_cassa_voci_oppure_importo(client, db, sessione, piatto, waiter):
+    a = _ordina(db, sessione, piatto)
+    assert _cassa(client, sessione, waiter).status_code == 422
+    voci = [{"order_item_id": a.id, "quantity": 1}]
+    assert _cassa(client, sessione, waiter, amount="1.00", items=voci).status_code == 422
+    assert _cassa(client, sessione, waiter, amount="0").status_code == 422
+    assert _cassa(client, sessione, waiter, amount="-3").status_code == 422
+
+
+def test_cassa_persone_contano_nelle_quote(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 10)  # 100.00
+    _cassa(client, s, waiter, amount="50.00", people=2)  # 2 persone al banco
+    r = _paga_modo(client, s, waiter, "ROMANA")  # residuo 50 / 2 mancanti
+    assert r.json()["amount"] == "25.00"
+
+
+def test_cassa_richiede_staff(client, db, sessione, piatto):
+    _ordina(db, sessione, piatto)
+    r = client.post(f"/api/sessions/{sessione.id}/cashier-payments", json={"amount": "1.00"})
+    assert r.status_code == 401
+
+
+def test_cassa_sessione_chiusa_o_inesistente(client, db, sessione, piatto, waiter):
+    _ordina(db, sessione, piatto)
+    sessione.status = SessionStatus.CLOSED
+    db.flush()
+    assert _cassa(client, sessione, waiter, amount="1.00").status_code == 409
+    assert _cassa(client, TableSession(id=999999), waiter, amount="1.00").status_code == 404

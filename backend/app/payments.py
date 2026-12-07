@@ -1,8 +1,8 @@
-"""Regole dei pagamenti: modalità del tavolo, quote, chiusura della sessione.
+"""Regole dei pagamenti: modo di ogni pagamento, quote sul residuo, chiusura della sessione.
 
 Le funzioni non fanno commit: lo fa chi le chiama (l'endpoint). La sessione viene bloccata
 con SELECT ... FOR UPDATE, così due pagamenti simultanei sullo stesso tavolo si accodano e
-non possono superare i coperti né pagare due volte la stessa voce.
+non possono superare il residuo né pagare due volte la stessa voce.
 """
 
 from datetime import UTC, datetime
@@ -25,6 +25,8 @@ from app.models import (
 from app.routers.orders import totale_sessione
 
 CENT = Decimal("0.01")
+MAX_PARTI = 100
+NOME_CASSA = "Cliente alla cassa"
 
 
 def _blocca_sessione(db: Session, session_id: int) -> TableSession:
@@ -70,19 +72,64 @@ def _pagamenti(db: Session, session_id: int) -> list[Payment]:
     )
 
 
-def importo_romana(db: Session, session: TableSession, precedenti: list[Payment]) -> Decimal:
-    if len(precedenti) >= session.coperti:
-        raise Conflict("Tutte le quote sono già state pagate")
+def persone_pagate(pagamenti: list[Payment]) -> int:
+    return sum(p.people for p in pagamenti)
+
+
+def parti_effettive(session: TableSession) -> int:
+    """In quante parti si divide il conto: "dividi per X" se scelto, altrimenti i coperti."""
+    return session.parts or session.coperti
+
+
+def persone_mancanti(
+    session: TableSession, pagamenti: list[Payment], parti: int | None = None
+) -> int:
+    return max(1, (parti or parti_effettive(session)) - persone_pagate(pagamenti))
+
+
+def quota_romana(residuo: Decimal, mancanti: int) -> Decimal:
+    """Residuo ÷ persone che mancano, per difetto al centesimo. L'ultimo (o una quota sotto il
+    centesimo) paga l'intero residuo: la somma torna sempre al totale e nessuno resta bloccato."""
+    if mancanti <= 1:
+        return residuo
+    quota = (residuo / mancanti).quantize(CENT, rounding=ROUND_DOWN)
+    return quota if quota > 0 else residuo
+
+
+def _residuo(db: Session, session: TableSession, pagamenti: list[Payment]) -> Decimal:
     totale = totale_sessione(db, session.id)
     if totale <= 0:
         raise Conflict("Nessun ordine da pagare")
-    quota = (totale / session.coperti).quantize(CENT, rounding=ROUND_DOWN)
-    if quota <= 0:
-        raise Conflict("Importo troppo basso per dividere alla romana")
-    if len(precedenti) == session.coperti - 1:
-        # L'ultimo copre la differenza di arrotondamento: la somma torna sempre al totale.
-        return totale - sum((p.amount for p in precedenti), Decimal("0.00"))
-    return quota
+    residuo = totale - sum((p.amount for p in pagamenti), Decimal("0.00"))
+    if residuo <= 0:
+        raise Conflict("Il conto è già coperto")
+    return residuo
+
+
+def _parti_per_split(pagamenti: list[Payment], split_count: int | None) -> int:
+    if split_count is None:
+        raise Invalid("Indica in quante parti dividere il conto")
+    gia = persone_pagate(pagamenti)
+    if split_count > MAX_PARTI:
+        raise Invalid(f"Si può dividere al massimo in {MAX_PARTI} parti")
+    if split_count <= gia:
+        raise Invalid(f"Hanno già pagato {gia} persone: scegli più di {gia} parti")
+    return split_count
+
+
+def anteprima_quota(
+    db: Session, session: TableSession, mode: PaymentMode, split_count: int | None
+) -> tuple[Decimal, int, int]:
+    """Quota di chi sceglie ROMANA o SPLIT ora: (importo, parti, persone che mancano)."""
+    pagamenti = _pagamenti(db, session.id)
+    if mode == PaymentMode.ROMANA:
+        parti = parti_effettive(session)
+    elif mode == PaymentMode.SPLIT:
+        parti = _parti_per_split(pagamenti, split_count)
+    else:
+        raise Invalid("L'anteprima vale solo per alla romana e dividi per")
+    mancanti = persone_mancanti(session, pagamenti, parti)
+    return quota_romana(_residuo(db, session, pagamenti), mancanti), parti, mancanti
 
 
 def _voci_own(
@@ -106,6 +153,42 @@ def _voci_own(
     return voci
 
 
+def _registra(
+    db: Session,
+    session: TableSession,
+    *,
+    mode: PaymentMode,
+    importo: Decimal,
+    voci: list[tuple[OrderItem, int]],
+    method: PaymentMethod,
+    status: PaymentStatus,
+    nickname: str,
+    customer_id: int | None = None,
+    people: int = 1,
+    recorded_by: int | None = None,
+) -> Payment:
+    payment = Payment(
+        session_id=session.id,
+        amount=importo,
+        mode=mode,
+        method=method,
+        status=status,
+        people=people,
+        customer_nickname=nickname,
+        customer_id=customer_id,
+        recorded_by=recorded_by,
+    )
+    db.add(payment)
+    db.flush()
+    for item, qty in voci:
+        db.add(PaymentItem(payment_id=payment.id, order_item_id=item.id, quantity=qty))
+    db.flush()
+    _, _, residuo = riepilogo(db, session.id)
+    if residuo <= 0:
+        _chiudi(session)
+    return payment
+
+
 def crea_pagamento(
     db: Session,
     session_id: int,
@@ -113,56 +196,99 @@ def crea_pagamento(
     nickname: str,
     selezione: list[tuple[int, int]] | None,
     customer_id: int | None = None,
+    *,
+    mode: PaymentMode | None = None,
+    split_count: int | None = None,
+    expected_amount: Decimal | None = None,
 ) -> Payment:
-    """`customer_id`: l'account di chi paga, se è loggato (altrimenti è un ospite)."""
-    session = _sessione_aperta(db, session_id)
-    if session.payment_mode is None:
-        raise Conflict("Scegli prima la modalità di pagamento")
+    """`customer_id`: l'account di chi paga, se è loggato (altrimenti è un ospite).
 
+    Il modo è del pagamento (ADR 0003); senza `mode` vale quello del tavolo, se c'è (frontend
+    vecchio). `expected_amount`: la cifra che il cliente ha visto; se è cambiata → 409.
+    """
+    session = _sessione_aperta(db, session_id)
+    mode = mode or session.payment_mode
+    if mode is None:
+        raise Conflict("Scegli prima come pagare")
+    if mode == PaymentMode.AMOUNT:
+        raise Invalid("L'importo libero lo registra solo il cameriere")
+
+    pagamenti = _pagamenti(db, session_id)
+    residuo = _residuo(db, session, pagamenti)
     voci: list[tuple[OrderItem, int]] = []
-    if session.payment_mode == PaymentMode.ROMANA:
-        importo = importo_romana(db, session, _pagamenti(db, session_id))
-    else:
+    parti: int | None = None
+    if mode == PaymentMode.OWN:
         voci = _voci_own(db, session, selezione or [])
         importo = sum((item.unit_price * qty for item, qty in voci), Decimal("0.00"))
+        if importo > residuo:
+            raise Conflict(f"Il residuo è {residuo}: scegli meno piatti")
+    else:
+        if mode == PaymentMode.SPLIT:
+            parti = _parti_per_split(pagamenti, split_count)
+        else:
+            parti = parti_effettive(session)
+        importo = quota_romana(residuo, persone_mancanti(session, pagamenti, parti))
 
-    payment = Payment(
-        session_id=session_id,
-        amount=importo,
-        mode=session.payment_mode,
+    if expected_amount is not None and expected_amount != importo:
+        raise Conflict(f"Il conto è cambiato: ora paghi {importo}")
+    if mode == PaymentMode.SPLIT:
+        session.parts = parti
+
+    return _registra(
+        db,
+        session,
+        mode=mode,
+        importo=importo,
+        voci=voci,
         method=method,
         # Online è simulato (subito completato); alla cassa attende la conferma del cameriere.
         status=PaymentStatus.COMPLETED if method == PaymentMethod.ONLINE else PaymentStatus.CASH,
-        customer_nickname=nickname,
+        nickname=nickname,
         customer_id=customer_id,
     )
-    db.add(payment)
-    db.flush()
-    for item, qty in voci:
-        db.add(PaymentItem(payment_id=payment.id, order_item_id=item.id, quantity=qty))
-    db.flush()
-
-    if _tutto_coperto(db, session):
-        _chiudi(session)
-    return payment
 
 
-def _tutto_coperto(db: Session, session: TableSession) -> bool:
-    """ROMANA: tante quote quanti coperti. OWN: ogni voce ordinata è interamente pagata."""
-    if session.payment_mode == PaymentMode.ROMANA:
-        return len(_pagamenti(db, session.id)) >= session.coperti
-    ordinate = db.scalars(select(OrderItem).where(OrderItem.session_id == session.id)).all()
-    pagate = quantita_pagate(db, session.id)
-    return bool(ordinate) and all(pagate.get(i.id, 0) >= i.quantity for i in ordinate)
+def registra_alla_cassa(
+    db: Session,
+    session_id: int,
+    staff_id: int,
+    selezione: list[tuple[int, int]] | None,
+    importo: Decimal | None,
+    people: int = 1,
+) -> Payment:
+    """Il cameriere registra chi ha pagato direttamente alla cassa: voci oppure importo libero.
+    Nasce già confermato e intestato a un cliente generico (nessun account)."""
+    session = _sessione_aperta(db, session_id)
+    if (selezione is None) == (importo is None):
+        raise Invalid("Indica i piatti oppure un importo")
+    residuo = _residuo(db, session, _pagamenti(db, session_id))
+    voci: list[tuple[OrderItem, int]] = []
+    if selezione is not None:
+        voci = _voci_own(db, session, selezione)
+        importo = sum((item.unit_price * qty for item, qty in voci), Decimal("0.00"))
+    if importo is None or importo <= 0:
+        raise Invalid("L'importo deve essere maggiore di zero")
+    if importo > residuo:
+        raise Conflict(f"Il residuo è {residuo}: l'importo è troppo alto")
+    return _registra(
+        db,
+        session,
+        mode=PaymentMode.OWN if voci else PaymentMode.AMOUNT,
+        importo=importo,
+        voci=voci,
+        method=PaymentMethod.CASH,
+        status=PaymentStatus.COMPLETED,
+        nickname=NOME_CASSA,
+        people=people,
+        recorded_by=staff_id,
+    )
 
 
 def prossima_quota(db: Session, session: TableSession) -> Decimal | None:
-    """Quanto pagherebbe ora la prossima persona alla romana (None se non applicabile)."""
-    if session.payment_mode != PaymentMode.ROMANA:
-        return None
+    """Quanto pagherebbe ora la prossima persona alla romana (None se non c'è più nulla)."""
     try:
-        return importo_romana(db, session, _pagamenti(db, session.id))
-    except Conflict:
+        return anteprima_quota(db, session, PaymentMode.ROMANA, None)[0]
+    except (Conflict, Invalid):
         return None
 
 

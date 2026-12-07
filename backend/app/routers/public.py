@@ -20,7 +20,14 @@ from app import payments, ratelimit
 from app.config import settings
 from app.deps import DbSession, OptionalCustomer
 from app.errors import Conflict, NotFound
-from app.models import OrderItem, Restaurant, RestaurantTable, SessionStatus, TableSession
+from app.models import (
+    OrderItem,
+    PaymentMode,
+    Restaurant,
+    RestaurantTable,
+    SessionStatus,
+    TableSession,
+)
 from app.routers.menu import elenco_menu
 from app.routers.orders import totale_sessione
 from app.schemas import (
@@ -33,6 +40,7 @@ from app.schemas import (
     PublicRestaurantOut,
     PublicSessionOut,
     PublicTableOut,
+    QuoteOut,
 )
 
 restaurants_router = APIRouter(prefix="/api/public/restaurants", tags=["public"])
@@ -143,6 +151,9 @@ def _vista(db: Session, table: RestaurantTable) -> PublicTableOut:
             paid_total=pagato,
             remaining=residuo,
             next_share=payments.prossima_quota(db, session),
+            parts=payments.parti_effettive(session),
+            people_paid=payments.persone_pagate(pagamenti),
+            people_left=payments.persone_mancanti(session, pagamenti),
             items=[
                 PublicOrderItemOut(
                     id=r.id,
@@ -179,6 +190,19 @@ def scegli_modalita(table: TavoloScrittura, data: ModeIn, db: DbSession) -> Publ
     return _vista(db, table)
 
 
+@router.get("/quote")
+def anteprima(
+    table: Tavolo, db: DbSession, mode: PaymentMode, parts: int | None = None
+) -> QuoteOut:
+    """Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il
+    server, il frontend non rifà i conti."""
+    session = _sessione_aperta(db, table)
+    if session is None:
+        raise Conflict("Nessuna sessione aperta per questo tavolo")
+    importo, parti, mancanti = payments.anteprima_quota(db, session, mode, parts)
+    return QuoteOut(amount=importo, parts=parti, people_left=mancanti)
+
+
 @router.post("/payments", status_code=status.HTTP_201_CREATED)
 def paga(
     table: TavoloScrittura, data: PaymentIn, db: DbSession, customer: OptionalCustomer
@@ -195,6 +219,9 @@ def paga(
         data.customer_nickname,
         selezione,
         customer_id=customer.id if customer else None,
+        mode=data.mode,
+        split_count=data.split_count,
+        expected_amount=data.expected_amount,
     )
     db.commit()
     return PaymentOut.model_validate(payment)
