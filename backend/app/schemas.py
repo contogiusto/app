@@ -130,7 +130,9 @@ class OrderListOut(BaseModel):
 
 
 class ModeIn(BaseModel):
-    payment_mode: PaymentMode
+    """Modalità del tavolo (DEPRECATA, ADR 0003): il CHECK della colonna ammette solo questi due."""
+
+    payment_mode: Literal["ROMANA", "OWN"]
 
 
 class PaymentItemIn(BaseModel):
@@ -144,7 +146,8 @@ class PaymentIn(BaseModel):
     # Come paga questa persona (ADR 0003). Se manca vale la modalità del tavolo (client vecchi).
     mode: PaymentMode | None = None
     # Solo per SPLIT (dividi per X): in quante parti si divide il conto.
-    split_count: Annotated[int, Field(ge=1, le=100)] | None = None
+    # Nessun limite qui: i messaggi chiari (minimo, massimo, già pagati) li dà il server.
+    split_count: int | None = None
     # Solo per OWN: le voci (e quantità) che questa persona paga.
     items: list[PaymentItemIn] | None = None
     # La cifra che il cliente ha visto: se nel frattempo è cambiata il server risponde 409.

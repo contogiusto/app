@@ -305,3 +305,9 @@ def test_il_cliente_non_registra_alla_cassa(client, tavolo, sessione):
         f"/api/sessions/{sessione.id}/cashier-payments", json={"amount": "1.00"}, headers=H
     )
     assert r.status_code == 401
+
+
+@pytest.mark.parametrize("modo", ["SPLIT", "AMOUNT"])
+def test_modalita_del_tavolo_accetta_solo_romana_e_own(client, tavolo, sessione, modo):
+    r = client.put(_url(tavolo, "/mode"), json={"payment_mode": modo}, headers=H)
+    assert r.status_code == 422

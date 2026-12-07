@@ -427,17 +427,26 @@ def test_login_utente_disattivato_con_password_giusta_rifiutato(client, db, make
     assert r.status_code == 401
 
 
-def test_cassa_solo_nella_propria_sessione(client, due, utenti):
-    a, _ = due
+def test_cassa_solo_nella_propria_sessione(client, db, due, utenti):
+    a, b = due
+    h = utenti["waiter"]
+    # propria sessione: il residuo è 4,00 → 201 e il pagamento è registrato lì
     r = client.post(
-        f"/api/sessions/{a['sessione'].id}/cashier-payments",
-        json={"amount": "0.01"},
-        headers=utenti["waiter"],
+        f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "1.00"}, headers=h
     )
-    assert r.status_code in (201, 409)  # la propria sessione è raggiungibile (409 se già coperta)
+    assert r.status_code == 201
+    assert r.json()["session_id"] == a["sessione"].id
+    # sessione dell'altro locale: 404 e nessun pagamento in più (fallisce se si toglie il filtro)
+    prima = db.query(Payment).filter(Payment.session_id == b["sessione"].id).count()
+    r = client.post(
+        f"/api/sessions/{b['sessione'].id}/cashier-payments", json={"amount": "1.00"}, headers=h
+    )
+    assert r.status_code == 404
+    assert db.query(Payment).filter(Payment.session_id == b["sessione"].id).count() == prima
+    # senza credenziali: 401
     assert (
         client.post(
-            f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "0.01"}
+            f"/api/sessions/{a['sessione'].id}/cashier-payments", json={"amount": "1.00"}
         ).status_code
         == 401
     )

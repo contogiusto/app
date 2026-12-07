@@ -365,8 +365,16 @@ def test_dividi_per_x_non_valido(client, db, nuova_sessione, piatto, waiter):
     s = nuova_sessione(4)
     _ordina(db, s, piatto, 4)
     assert _paga_modo(client, s, waiter, "SPLIT").status_code == 422  # manca X
-    assert _paga_modo(client, s, waiter, "SPLIT", split_count=0).status_code == 422
-    assert _paga_modo(client, s, waiter, "SPLIT", split_count=101).status_code == 422
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=0)
+    assert (r.status_code, r.json()["detail"]) == (422, "Il conto si divide in almeno 1 parte")
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=-3)
+    assert r.status_code == 422
+    assert "almeno 1 parte" in r.json()["detail"]
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=101)
+    assert (r.status_code, r.json()["detail"]) == (
+        422,
+        "Si può dividere al massimo in 100 parti",
+    )
     _paga_modo(client, s, waiter, "SPLIT", split_count=3)
     r = _paga_modo(client, s, waiter, "SPLIT", split_count=1)  # già pagata 1 persona
     assert r.status_code == 422
@@ -488,3 +496,17 @@ def test_cassa_sessione_chiusa_o_inesistente(client, db, sessione, piatto, waite
     db.flush()
     assert _cassa(client, sessione, waiter, amount="1.00").status_code == 409
     assert _cassa(client, TableSession(id=999999), waiter, amount="1.00").status_code == 404
+
+
+def test_cassa_persone_non_oltre_quelle_che_mancano(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 10)
+    r = _cassa(client, s, waiter, amount="10.00", people=5)
+    assert r.status_code == 422
+    assert "Mancano 4 persone" in r.json()["detail"]
+    assert _cassa(client, s, waiter, amount="10.00", people=4).status_code == 201
+    # ora ne manca una sola
+    r = _cassa(client, s, waiter, amount="10.00", people=2)
+    assert r.status_code == 422
+    assert "Manca 1 persona" in r.json()["detail"]
+    assert _cassa(client, s, waiter, amount="10.00", people=1).status_code == 201

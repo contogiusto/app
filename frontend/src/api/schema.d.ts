@@ -976,9 +976,16 @@ export interface components {
             /** Price */
             price: string;
         };
-        /** ModeIn */
+        /**
+         * ModeIn
+         * @description Modalità del tavolo (DEPRECATA, ADR 0003): il CHECK della colonna ammette solo questi due.
+         */
         ModeIn: {
-            payment_mode: components["schemas"]["PaymentMode"];
+            /**
+             * Payment Mode
+             * @enum {string}
+             */
+            payment_mode: "ROMANA" | "OWN";
         };
         /**
          * OpenSessionOut

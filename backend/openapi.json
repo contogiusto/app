@@ -484,9 +484,15 @@
         "type": "object"
       },
       "ModeIn": {
+        "description": "Modalità del tavolo (DEPRECATA, ADR 0003): il CHECK della colonna ammette solo questi due.",
         "properties": {
           "payment_mode": {
-            "$ref": "#/components/schemas/PaymentMode"
+            "enum": [
+              "ROMANA",
+              "OWN"
+            ],
+            "title": "Payment Mode",
+            "type": "string"
           }
         },
         "required": [
@@ -732,8 +738,6 @@
           "split_count": {
             "anyOf": [
               {
-                "maximum": 100.0,
-                "minimum": 1.0,
                 "type": "integer"
               },
               {

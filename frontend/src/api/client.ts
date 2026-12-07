@@ -16,7 +16,9 @@ export type PaymentIn = Schemas['PaymentIn']
 export type PaymentOut = Schemas['PaymentOut']
 export type CashierPaymentIn = Schemas['CashierPaymentIn']
 export type Quote = Schemas['QuoteOut']
-export type PaymentMode = Schemas['ModeIn']['payment_mode']
+export type PaymentMode = Schemas['PaymentOut']['mode']
+/** Modalità del tavolo (deprecata): solo queste due. */
+type TableMode = Schemas['ModeIn']['payment_mode']
 export type UserRole = Schemas['UserRole']
 export type StaffTable = Schemas['TableOut']
 export type StaffSession = Schemas['SessionOut']
@@ -214,7 +216,7 @@ export const api = {
       /** Tutte le sessioni aperte con importi e contanti da confermare, in una sola richiesta. */
       listOpen: () => authed<OpenSession[]>('/api/sessions/open'),
       get: (sessionId: number) => authed<StaffSession>(`/api/sessions/${sessionId}`),
-      setMode: (sessionId: number, paymentMode: PaymentMode) =>
+      setMode: (sessionId: number, paymentMode: TableMode) =>
         authed<StaffSession>(`/api/sessions/${sessionId}/mode`, {
           method: 'PUT',
           body: { payment_mode: paymentMode },

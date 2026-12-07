@@ -110,6 +110,8 @@ def _parti_per_split(pagamenti: list[Payment], split_count: int | None) -> int:
     if split_count is None:
         raise Invalid("Indica in quante parti dividere il conto")
     gia = persone_pagate(pagamenti)
+    if split_count < 1:
+        raise Invalid("Il conto si divide in almeno 1 parte")
     if split_count > MAX_PARTI:
         raise Invalid(f"Si può dividere al massimo in {MAX_PARTI} parti")
     if split_count <= gia:
@@ -261,7 +263,14 @@ def registra_alla_cassa(
     session = _sessione_aperta(db, session_id)
     if (selezione is None) == (importo is None):
         raise Invalid("Indica i piatti oppure un importo")
-    residuo = _residuo(db, session, _pagamenti(db, session_id))
+    pagamenti = _pagamenti(db, session_id)
+    residuo = _residuo(db, session, pagamenti)
+    mancanti = persone_mancanti(session, pagamenti)
+    if people > mancanti:
+        raise Invalid(
+            f"{'Manca 1 persona' if mancanti == 1 else f'Mancano {mancanti} persone'} al conto: "
+            f"non si può registrare un pagamento per {people}"
+        )
     voci: list[tuple[OrderItem, int]] = []
     if selezione is not None:
         voci = _voci_own(db, session, selezione)
