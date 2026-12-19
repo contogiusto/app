@@ -94,8 +94,8 @@ const sessionOut = (over: Partial<StaffSession> = {}): StaffSession => ({
 
 const orderList: OrderList = {
   items: [
-    { id: 1, menu_item_id: 11, name: 'Margherita', quantity: 2, unit_price: '8.00', line_total: '16.00', paid_quantity: 0 },
-    { id: 2, menu_item_id: 12, name: 'Birra', quantity: 3, unit_price: '8.00', line_total: '24.00', paid_quantity: 1 },
+    { id: 1, menu_item_id: 11, name: 'Margherita', quantity: 2, unit_price: '8.00', line_total: '16.00', paid_quantity: 0, extra: false },
+    { id: 2, menu_item_id: 12, name: 'Birra', quantity: 3, unit_price: '8.00', line_total: '24.00', paid_quantity: 1, extra: false },
   ],
   total: '40.00',
   initial_total: '40.00',
