@@ -154,6 +154,7 @@ def _vista(db: Session, table: RestaurantTable) -> PublicTableOut:
             parts=payments.parti_effettive(session),
             people_paid=payments.persone_pagate(pagamenti),
             people_left=payments.persone_mancanti(session, pagamenti),
+            romana_locked=payments.romana_vincolante(pagamenti),
             items=[
                 PublicOrderItemOut(
                     id=r.id,
@@ -192,15 +193,19 @@ def scegli_modalita(table: TavoloScrittura, data: ModeIn, db: DbSession) -> Publ
 
 @router.get("/quote")
 def anteprima(
-    table: Tavolo, db: DbSession, mode: PaymentMode, parts: int | None = None
+    table: Tavolo,
+    db: DbSession,
+    mode: PaymentMode,
+    parts: int | None = None,
+    shares: int | None = None,
 ) -> QuoteOut:
-    """Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il
-    server, il frontend non rifà i conti."""
+    """Quanto pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`) per `shares` quote:
+    lo calcola il server, il frontend non rifà i conti."""
     session = _sessione_aperta(db, table)
     if session is None:
         raise Conflict("Nessuna sessione aperta per questo tavolo")
-    importo, parti, mancanti = payments.anteprima_quota(db, session, mode, parts)
-    return QuoteOut(amount=importo, parts=parti, people_left=mancanti)
+    importo, parti, mancanti, quote = payments.anteprima_quota(db, session, mode, parts, shares)
+    return QuoteOut(amount=importo, parts=parti, people_left=mancanti, shares=quote)
 
 
 @router.post("/payments", status_code=status.HTTP_201_CREATED)
@@ -221,6 +226,7 @@ def paga(
         customer_id=customer.id if customer else None,
         mode=data.mode,
         split_count=data.split_count,
+        shares=data.shares,
         expected_amount=data.expected_amount,
     )
     db.commit()

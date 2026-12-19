@@ -16,7 +16,17 @@ import {
   type PayMode,
   type Selection,
 } from './logic'
-import { EntryChoice, Hub, Method, OwnSelect, Processing, Settled, SplitSelect, Welcome } from './screens'
+import {
+  EntryChoice,
+  Hub,
+  Method,
+  OwnSelect,
+  Processing,
+  RomanaSelect,
+  Settled,
+  SplitSelect,
+  Welcome,
+} from './screens'
 import {
   clearIdentity,
   loadGuest,
@@ -30,7 +40,7 @@ import {
   type MyPayment,
 } from './storage'
 
-type Step = 'choice' | 'welcome' | 'table' | 'own' | 'split' | 'method'
+type Step = 'choice' | 'welcome' | 'table' | 'romana' | 'own' | 'split' | 'method'
 
 const POLL_MS = 3000
 
@@ -70,9 +80,10 @@ export function CustomerApp() {
   const [step, setStep] = useState<Step | null>(null)
   const [selection, setSelection] = useState<Selection>({})
   const [paying, setPaying] = useState<PaymentIn['method'] | null>(null)
-  // Come sta pagando questa persona (default: la quota alla romana) e, per "dividi per", la scelta fatta.
+  // Come sta pagando questa persona (default: la quota alla romana) e, alla romana o "dividi per",
+  // le quote scelte con l'importo calcolato dal server.
   const [payMode, setPayMode] = useState<PayMode>('ROMANA')
-  const [split, setSplit] = useState<{ parts: number; cents: number } | null>(null)
+  const [quota, setQuota] = useState<{ parts?: number; shares: number; cents: number } | null>(null)
 
   // Ricorda l'identità dell'account come si fa con "join": al ricaricamento è già a posto.
   const sessionId = view.data?.session?.id
@@ -94,7 +105,7 @@ export function CustomerApp() {
       setMyPayment(record)
       setSelection({})
       setPayMode('ROMANA')
-      setSplit(null)
+      setQuota(null)
       setStep('table')
     },
     onSettled: () => {
@@ -179,14 +190,24 @@ export function CustomerApp() {
           return found ? { amount: found.amount, method: found.method } : null
         })()
 
-  const current: Step =
-    step ?? (me ? 'table' : chosenGuest ? 'welcome' : 'choice')
+  // Se qualcuno paga alla romana mentre questa persona sceglie i piatti o le parti, quelle strade
+  // si chiudono (il server le rifiuterebbe): si torna al tavolo con un avviso.
+  const overtaken =
+    session.romana_locked &&
+    !pay.isPending &&
+    (step === 'own' || step === 'split' || (step === 'method' && payMode !== 'ROMANA'))
+  const notice = overtaken
+    ? 'Qualcuno ha appena pagato alla romana: ora al tavolo si paga solo alla romana.'
+    : null
+  const current: Step = overtaken
+    ? 'table'
+    : (step ?? (me ? 'table' : chosenGuest ? 'welcome' : 'choice'))
   const ownCents = ownTotalCents(session.items, selection)
   const amountCents =
     payMode === 'OWN'
       ? ownCents
-      : payMode === 'SPLIT'
-        ? (split?.cents ?? 0)
+      : quota
+        ? quota.cents
         : session.next_share === null
           ? 0
           : parseMoney(session.next_share)
@@ -225,7 +246,8 @@ export function CustomerApp() {
       mode: payMode,
       expected_amount: toDecimal(amountCents),
       ...(payMode === 'OWN' ? { items: toPaymentItems(selection) } : {}),
-      ...(payMode === 'SPLIT' && split ? { split_count: split.parts } : {}),
+      ...(payMode === 'OWN' ? {} : { shares: quota?.shares ?? 1 }),
+      ...(payMode === 'SPLIT' && quota?.parts ? { split_count: quota.parts } : {}),
     })
   }
 
@@ -253,18 +275,39 @@ export function CustomerApp() {
           me={me}
           mine={mine}
           account={accountName !== null}
+          notice={notice}
           onLogout={leaveAccount}
           onPay={() => {
             setPayMode('ROMANA')
-            setStep('method')
+            setQuota(null)
+            pay.reset()
+            // Tavolo già alla romana e una sola persona mancante: niente da scegliere né da confermare.
+            setStep(session.romana_locked && session.people_left <= 1 ? 'method' : 'romana')
           }}
           onChooseSplit={() => {
             setPayMode('SPLIT')
+            setQuota(null)
+            pay.reset()
             setStep('split')
           }}
           onChooseOwn={() => {
             setPayMode('OWN')
+            setQuota(null)
+            pay.reset()
             setStep('own')
+          }}
+        />
+      )}
+      {current === 'romana' && (
+        <RomanaSelect
+          tableId={tableId}
+          token={token as string}
+          peopleLeft={session.people_left}
+          locked={session.romana_locked}
+          onBack={() => setStep('table')}
+          onContinue={(shares, cents) => {
+            setQuota({ shares, cents })
+            setStep('method')
           }}
         />
       )}
@@ -286,8 +329,8 @@ export function CustomerApp() {
           peoplePaid={session.people_paid}
           initialParts={Math.max(session.parts, session.people_paid + 1)}
           onBack={() => setStep('table')}
-          onContinue={(parts, cents) => {
-            setSplit({ parts, cents })
+          onContinue={(parts, shares, cents) => {
+            setQuota({ parts, shares, cents })
             setStep('method')
           }}
         />
@@ -302,7 +345,9 @@ export function CustomerApp() {
             error={error(pay)}
             onBack={() => {
               pay.reset()
-              setStep(payMode === 'OWN' ? 'own' : payMode === 'SPLIT' ? 'split' : 'table')
+              setStep(
+                payMode === 'OWN' ? 'own' : payMode === 'SPLIT' ? 'split' : quota ? 'romana' : 'table',
+              )
             }}
             onPay={submit}
           />

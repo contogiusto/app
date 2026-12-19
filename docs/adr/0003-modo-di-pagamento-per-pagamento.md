@@ -1,6 +1,6 @@
 # ADR 0003 — Il modo di pagare è del pagamento, non del tavolo
 
-**Stato:** accettata (2026-12-07), con l'approvazione del design [0005](../design/0005-pagamenti-flessibili.md)
+**Stato:** accettata (2026-12-07), con l'approvazione del design [0005](../design/0005-pagamenti-flessibili.md); il punto 1 è aggiornato dall'[ADR 0004](0004-romana-vincolante.md) (la romana vincola il tavolo)
 
 ## Contesto
 Finora il tavolo aveva una sola modalità (`ROMANA` o `OWN`), scelta dalla prima persona e valida per tutti. Non permette di mescolare i modi di pagare, di dividere per un numero diverso dai coperti né di registrare un pagamento fatto alla cassa.

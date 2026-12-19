@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +30,7 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   parts: 4,
   people_paid: 0,
   people_left: 4,
+  romana_locked: false,
   total: '40.00',
   paid_total: '0.00',
   remaining: '40.00',
@@ -108,9 +109,27 @@ async function enterAs(user: User) {
   await user.click(screen.getByRole('button', { name: /Entra al tavolo/ }))
 }
 
+/** Alla romana: conferma l'avviso (se c'è) e prosegue con la quota calcolata dal server. */
+async function confirmRomana(user: ReturnType<typeof userEvent.setup>) {
+  const check = await screen.findByRole('checkbox', { name: /Ho capito/ })
+  await user.click(check)
+  const next = screen.getByRole('button', { name: /Continua/ })
+  await waitFor(() => expect(next).toBeEnabled())
+  await user.click(next)
+}
+
+/** Quote dal "server": 10,00 a quota, salvo indicazioni diverse. */
+const quoteMock = async (_t: number, _k: string, _m: string, parts?: number, shares = 1) => ({
+  amount: (10 * shares).toFixed(2),
+  parts: parts ?? 4,
+  people_left: parts ?? 4,
+  shares,
+})
+
 beforeEach(() => {
   localStorage.clear()
   Object.values(mocks).forEach((m) => m.mockReset())
+  mocks.quote.mockImplementation(quoteMock)
 })
 
 describe('scelta iniziale', () => {
@@ -234,11 +253,13 @@ describe('cliente collegato', () => {
     renderAt()
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
     expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
       method: 'ONLINE',
       customer_nickname: 'Marta Bianchi',
       mode: 'ROMANA',
+      shares: 1,
       expected_amount: '10.00',
     })
     expect(JSON.parse(localStorage.getItem('cg:5:identity') as string)).toEqual({
@@ -258,6 +279,7 @@ describe('cliente collegato', () => {
     expect(screen.queryByText(/Crea un account/)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
     expect(await screen.findByText(/Il pagamento è nel tuo storico/)).toBeInTheDocument()
     expect(screen.queryByText(/Crea un account/)).not.toBeInTheDocument()
@@ -300,6 +322,7 @@ describe('inviti dopo il pagamento da ospite', () => {
     renderAt()
     await enterAs(user)
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     expect(screen.queryByText(/Crea un account/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
 
@@ -315,6 +338,7 @@ describe('inviti dopo il pagamento da ospite', () => {
     const guest = renderAt()
     await enterAs(user)
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     mocks.view.mockResolvedValue(view(null))
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
     await screen.findByText('Tavolo saldato')

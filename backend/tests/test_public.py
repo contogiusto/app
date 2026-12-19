@@ -251,9 +251,9 @@ def test_vista_parti_e_persone(client, db, tavolo, sessione, piatto):
 def test_quote_romana_e_split(client, db, tavolo, sessione, piatto):
     _ordina(db, sessione, piatto, 4)  # 40.00
     r = client.get(_url(tavolo, "/quote?mode=ROMANA"), headers=H)
-    assert r.json() == {"amount": "20.00", "parts": 2, "people_left": 2}
+    assert r.json() == {"amount": "20.00", "parts": 2, "people_left": 2, "shares": 1}
     r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=4"), headers=H)
-    assert r.json() == {"amount": "10.00", "parts": 4, "people_left": 4}
+    assert r.json() == {"amount": "10.00", "parts": 4, "people_left": 4, "shares": 1}
     # sola lettura: nessuna parte salvata
     assert client.get(_url(tavolo), headers=H).json()["session"]["parts"] == 2
 
@@ -311,3 +311,50 @@ def test_il_cliente_non_registra_alla_cassa(client, tavolo, sessione):
 def test_modalita_del_tavolo_accetta_solo_romana_e_own(client, tavolo, sessione, modo):
     r = client.put(_url(tavolo, "/mode"), json={"payment_mode": modo}, headers=H)
     assert r.status_code == 422
+
+
+# --- romana vincolante e più quote (intent 0007) -------------------------------------------
+
+
+def _paga_cliente(client, tavolo, **corpo):
+    corpo = {"method": "ONLINE", "customer_nickname": "Anna", **corpo}
+    return client.post(_url(tavolo, "/payments"), json=corpo, headers=H)
+
+
+def test_la_vista_dice_se_il_tavolo_e_alla_romana(client, db, tavolo, sessione, piatto):
+    sessione.coperti = 4
+    db.flush()
+    item = _ordina(db, sessione, piatto, 4)
+    assert client.get(_url(tavolo), headers=H).json()["session"]["romana_locked"] is False
+    voci = [{"order_item_id": item.id, "quantity": 1}]
+    assert _paga_cliente(client, tavolo, mode="OWN", items=voci).status_code == 201
+    assert client.get(_url(tavolo), headers=H).json()["session"]["romana_locked"] is False
+    assert _paga_cliente(client, tavolo, mode="ROMANA", method="CASH").status_code == 201
+    assert client.get(_url(tavolo), headers=H).json()["session"]["romana_locked"] is True
+
+
+def test_il_cliente_non_paga_i_suoi_piatti_dopo_la_romana(client, db, tavolo, sessione, piatto):
+    item = _ordina(db, sessione, piatto, 4)
+    assert _paga_cliente(client, tavolo, mode="ROMANA").status_code == 201
+    voci = [{"order_item_id": item.id, "quantity": 1}]
+    r = _paga_cliente(client, tavolo, mode="OWN", items=voci)
+    assert r.status_code == 409
+    assert r.json()["detail"].startswith("Al tavolo si paga alla romana")
+
+
+def test_anteprima_di_piu_quote(client, db, tavolo, piatto):
+    s = TableSession(table_id=tavolo.id, coperti=4)
+    db.add(s)
+    db.flush()
+    _ordina(db, s, piatto, 10)  # 100.00
+    r = client.get(_url(tavolo, "/quote?mode=ROMANA&shares=3"), headers=H)
+    assert r.json() == {"amount": "75.00", "parts": 4, "people_left": 4, "shares": 3}
+    r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=2&shares=2"), headers=H)
+    assert r.json() == {"amount": "100.00", "parts": 2, "people_left": 2, "shares": 2}
+    assert client.get(_url(tavolo, "/quote?mode=ROMANA&shares=5"), headers=H).status_code == 422
+    assert client.get(_url(tavolo, "/quote?mode=ROMANA&shares=0"), headers=H).status_code == 422
+    # il pagamento di 2 quote conta come 2 persone
+    r = _paga_cliente(client, tavolo, mode="ROMANA", shares=2, expected_amount="50.00")
+    assert (r.status_code, r.json()["people"]) == (201, 2)
+    v = client.get(_url(tavolo), headers=H).json()["session"]
+    assert (v["people_paid"], v["people_left"], v["next_share"]) == (2, 2, "25.00")
