@@ -26,6 +26,7 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   parts: 4,
   people_paid: 0,
   people_left: 4,
+  romana_locked: false,
   total: '40.00',
   paid_total: '0.00',
   remaining: '40.00',
@@ -102,9 +103,27 @@ async function enterAs(user: ReturnType<typeof userEvent.setup>, first = 'Anna',
   await user.click(screen.getByRole('button', { name: /Entra al tavolo/ }))
 }
 
+/** Alla romana: conferma l'avviso (se c'è) e prosegue con la quota calcolata dal server. */
+async function confirmRomana(user: ReturnType<typeof userEvent.setup>) {
+  const check = await screen.findByRole('checkbox', { name: /Ho capito/ })
+  await user.click(check)
+  const next = screen.getByRole('button', { name: /Continua/ })
+  await waitFor(() => expect(next).toBeEnabled())
+  await user.click(next)
+}
+
+/** Quote dal "server": 10,00 a quota, salvo indicazioni diverse. */
+const quoteMock = async (_t: number, _k: string, _m: string, parts?: number, shares = 1) => ({
+  amount: (10 * shares).toFixed(2),
+  parts: parts ?? 4,
+  people_left: parts ?? 4,
+  shares,
+})
+
 beforeEach(() => {
   localStorage.clear()
   Object.values(mocks).forEach((m) => m.mockReset())
+  mocks.quote.mockImplementation(quoteMock)
 })
 
 describe('indirizzo del ristorante', () => {
@@ -213,6 +232,7 @@ describe('pagamento alla romana', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     expect(await screen.findByText('Come paghi?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Pago alla cassa/ }))
 
@@ -220,6 +240,7 @@ describe('pagamento alla romana', () => {
       method: 'CASH',
       customer_nickname: 'Anna Russo',
       mode: 'ROMANA',
+      shares: 1,
       expected_amount: '10.00',
     })
     expect(await screen.findByText('Pagherai alla cassa')).toBeInTheDocument()
@@ -233,6 +254,7 @@ describe('pagamento alla romana', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     expect(screen.getByText(/Pagamento simulato/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
 
@@ -240,6 +262,7 @@ describe('pagamento alla romana', () => {
       method: 'ONLINE',
       customer_nickname: 'Anna Russo',
       mode: 'ROMANA',
+      shares: 1,
       expected_amount: '10.00',
     })
     expect(screen.queryByLabelText(/Numero carta/)).not.toBeInTheDocument()
@@ -265,6 +288,7 @@ describe('pagamento alla romana', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     await user.click(screen.getByRole('button', { name: /Pago alla cassa/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('ora paghi 12.50')
   })
@@ -277,6 +301,7 @@ describe('pagamento alla romana', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await confirmRomana(user)
     await user.click(screen.getByRole('button', { name: /Pago alla cassa/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Tutte le quote sono già state pagate')
     expect(screen.getByRole('button', { name: /Pago alla cassa/ })).toBeEnabled()
@@ -336,11 +361,14 @@ describe('dividi per X', () => {
   it('chiede la quota al server, la mostra e paga con le parti scelte', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(view(session({ coperti: 10, parts: 10, people_left: 10 })))
-    mocks.quote.mockImplementation(async (_t: number, _k: string, _m: string, parts: number) => ({
-      amount: parts === 2 ? '20.00' : '8.00',
-      parts,
-      people_left: parts,
-    }))
+    mocks.quote.mockImplementation(
+      async (_t: number, _k: string, _m: string, parts: number, shares: number) => ({
+        amount: parts === 2 ? '20.00' : '8.00',
+        parts,
+        people_left: parts,
+        shares,
+      }),
+    )
     mocks.pay.mockResolvedValue({ id: 1, amount: '20.00', method: 'CASH', status: 'CASH' })
     renderAt()
     await enterAs(user)
@@ -352,14 +380,18 @@ describe('dividi per X', () => {
       await user.click(screen.getByRole('button', { name: 'Togli parti' }))
     }
     await waitFor(() => expect(screen.getByText(/20,00/)).toBeInTheDocument())
-    expect(mocks.quote).toHaveBeenLastCalledWith(5, 'tok', 'SPLIT', 2, expect.anything())
+    expect(mocks.quote).toHaveBeenLastCalledWith(5, 'tok', 'SPLIT', 2, 1, expect.anything())
 
+    // dividi per X paga alla romana: senza conferma dell'avviso non si prosegue
+    expect(screen.getByRole('button', { name: /Continua/ })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /Ho capito/ }))
     await user.click(screen.getByRole('button', { name: /Continua/ }))
     await user.click(await screen.findByRole('button', { name: /Pago alla cassa/ }))
     expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
       method: 'CASH',
       customer_nickname: 'Anna Russo',
       mode: 'SPLIT',
+      shares: 1,
       expected_amount: '20.00',
       split_count: 2,
     })
@@ -402,11 +434,132 @@ describe('tavolo saldato', () => {
     await enterAs(user)
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
 
+    await confirmRomana(user)
+
     // Dal pagamento in poi il server risponde che non c'è più una sessione aperta (conto chiuso).
     mocks.view.mockResolvedValue(view(null))
     await user.click(screen.getByRole('button', { name: /Paga online/ }))
 
     await waitFor(() => expect(screen.getByText('Tavolo saldato')).toBeInTheDocument())
     expect(screen.getByText(/Online/)).toBeInTheDocument()
+  })
+})
+
+describe('romana vincolante (intent 0007)', () => {
+  it('prima della prima romana: avviso, e senza conferma non si prosegue', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session()))
+    renderAt()
+    await enterAs(user)
+
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    expect(await screen.findByText('Da qui in poi si paga alla romana')).toBeInTheDocument()
+    expect(screen.getByText(/Chi vuole pagare solo i propri piatti deve farlo prima di te/)).toBeInTheDocument()
+    await screen.findByText(/10,00/)
+    const next = screen.getByRole('button', { name: /Continua/ })
+    expect(next).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /Ho capito/ }))
+    expect(next).toBeEnabled()
+    await user.click(next)
+    expect(await screen.findByText('Come paghi?')).toBeInTheDocument()
+  })
+
+  it('tavolo già alla romana: niente piatti né altre parti, niente avviso', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(session({ romana_locked: true, people_paid: 1, people_left: 3, paid_total: '10.00', remaining: '30.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+
+    expect(await screen.findByText(/Al tavolo si paga alla romana/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Scegli i tuoi piatti/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dividi per un altro numero/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Paga la tua quota/ }))
+    expect(await screen.findByText('Alla romana')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Continua/ })).toBeEnabled())
+  })
+
+  it('più quote: l’importo viene dal server e il pagamento manda le quote', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session({ romana_locked: true })))
+    mocks.quote.mockImplementation(async (_t: number, _k: string, _m: string, _p: unknown, shares: number) => ({
+      amount: shares === 2 ? '20.00' : '10.00',
+      parts: 4,
+      people_left: 4,
+      shares,
+    }))
+    mocks.pay.mockResolvedValue({ id: 1, amount: '20.00', method: 'CASH', status: 'CASH' })
+    renderAt()
+    await enterAs(user)
+
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi quote' }))
+    expect(await screen.findByText(/20,00/)).toBeInTheDocument()
+    expect(screen.getByText(/per te e per altre una persona/)).toBeInTheDocument()
+    expect(mocks.quote).toHaveBeenLastCalledWith(5, 'tok', 'ROMANA', undefined, 2, expect.anything())
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: /Pago alla cassa/ }))
+    expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
+      method: 'CASH',
+      customer_nickname: 'Anna Russo',
+      mode: 'ROMANA',
+      shares: 2,
+      expected_amount: '20.00',
+    })
+  })
+
+  it('non si pagano più quote delle persone che mancano', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(session({ romana_locked: true, people_paid: 2, people_left: 2, remaining: '20.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi quote' }))
+    expect(screen.getByRole('button', { name: 'Aggiungi quote' })).toBeDisabled()
+  })
+
+  it('tavolo alla romana con una sola persona mancante: si va dritti al pagamento', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(session({ romana_locked: true, people_paid: 3, people_left: 1, next_share: '10.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    expect(await screen.findByText('Come paghi?')).toBeInTheDocument()
+  })
+
+  it('se intanto qualcuno paga alla romana, la scelta dei piatti si chiude con un avviso', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session()))
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Scegli i tuoi piatti/ }))
+    expect(await screen.findByRole('button', { name: 'Aggiungi Birra' })).toBeInTheDocument()
+
+    mocks.view.mockResolvedValue(view(session({ romana_locked: true, people_paid: 1, people_left: 3 })))
+    expect(
+      await screen.findByText(/Qualcuno ha appena pagato alla romana/, {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Scegli i tuoi piatti/ })).not.toBeInTheDocument()
+  }, 10000)
+
+  it('il rifiuto del server per i piatti dopo la romana viene mostrato', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session()))
+    mocks.pay.mockRejectedValue(
+      new ApiError(409, 'Al tavolo si paga alla romana: non si possono più pagare solo i propri piatti'),
+    )
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Scegli i tuoi piatti/ }))
+    await user.click(screen.getByRole('button', { name: 'Aggiungi Birra' }))
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: /Pago alla cassa/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Al tavolo si paga alla romana')
   })
 })
