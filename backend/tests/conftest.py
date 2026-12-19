@@ -1,7 +1,8 @@
 import os
 
 # Deve avvenire prima di importare app.*: la config legge DATABASE_URL all'import.
-TEST_DB = "contogiusto_test"
+# Nome configurabile: più copie del progetto (worktree) possono lanciare i test in parallelo.
+TEST_DB = os.environ.get("TEST_DATABASE_NAME", "contogiusto_test")
 BASE_URL = os.environ.get(
     "TEST_DATABASE_SERVER", "postgresql+psycopg://contogiusto:contogiusto@localhost:5433"
 )
