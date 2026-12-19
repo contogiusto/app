@@ -44,6 +44,17 @@ export function tableProgress(session: PublicSession): number {
   return total > 0 ? Math.min(1, parseMoney(session.paid_total) / total) : 0
 }
 
+/**
+ * Le parti ammesse per «dividi per»: più di chi ha già pagato e al massimo i coperti (la regola è
+ * del server, qui serve solo a non chiedere valori impossibili). `null`: nessun numero valido.
+ */
+export function splitRange(session: PublicSession): { min: number; max: number; initial: number } | null {
+  const min = session.people_paid + 1
+  const max = session.coperti
+  if (min > max) return null
+  return { min, max, initial: Math.min(max, Math.max(session.parts, min)) }
+}
+
 export function fullName(first: string, last: string): string {
   return `${first.trim()} ${last.trim()}`.trim()
 }

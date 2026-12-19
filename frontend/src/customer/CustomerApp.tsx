@@ -11,6 +11,7 @@ import {
   fullName,
   ownTotalCents,
   remainingCents,
+  splitRange,
   toDecimal,
   toPaymentItems,
   type PayMode,
@@ -199,7 +200,9 @@ export function CustomerApp() {
   const notice = overtaken
     ? 'Qualcuno ha appena pagato alla romana: ora al tavolo si paga solo alla romana.'
     : null
-  const current: Step = overtaken
+  // «Dividi per» senza un numero valido (es. la cassa ha registrato tutti i coperti): si torna al tavolo.
+  const split = splitRange(session)
+  const current: Step = overtaken || (step === 'split' && split === null)
     ? 'table'
     : (step ?? (me ? 'table' : chosenGuest ? 'welcome' : 'choice'))
   const ownCents = ownTotalCents(session.items, selection)
@@ -276,6 +279,7 @@ export function CustomerApp() {
           mine={mine}
           account={accountName !== null}
           notice={notice}
+          canSplit={split !== null}
           onLogout={leaveAccount}
           onPay={() => {
             setPayMode('ROMANA')
@@ -322,12 +326,13 @@ export function CustomerApp() {
           onContinue={() => setStep('method')}
         />
       )}
-      {current === 'split' && (
+      {current === 'split' && split && (
         <SplitSelect
           tableId={tableId}
           token={token as string}
           peoplePaid={session.people_paid}
-          initialParts={Math.max(session.parts, session.people_paid + 1)}
+          initialParts={split.initial}
+          maxParts={split.max}
           onBack={() => setStep('table')}
           onContinue={(parts, shares, cents) => {
             setQuota({ parts, shares, cents })
