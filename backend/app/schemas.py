@@ -56,6 +56,22 @@ class MenuItemIn(BaseModel):
     available: bool = True
 
 
+class MenuCategoryIn(BaseModel):
+    # La lunghezza si controlla dopo aver compresso gli spazi (app/menu_categories.py).
+    name: Annotated[str, Field(max_length=200)]
+
+
+class MenuCategoryOut(BaseModel):
+    id: int
+    name: str
+    position: int
+    item_count: int
+
+
+class MenuCategoryOrderIn(BaseModel):
+    ids: Annotated[list[int], Field(max_length=200)]
+
+
 class MenuItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

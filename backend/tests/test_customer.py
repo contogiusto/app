@@ -83,7 +83,7 @@ def test_la_citta_e_facoltativa(client, db):
     assert db.query(Customer).one().city is None
 
 
-def test_registrazioni_ripetute_dallo_stesso_ip_danno_429(client, monkeypatch):
+def test_registrazioni_ripetute_dallo_stesso_ip_danno_429(orologio, client, monkeypatch):
     monkeypatch.setattr(settings, "rate_limit_register_max", 2)
     assert _registra(client, email="a@example.com").status_code == 201
     assert _registra(client, email="b@example.com").status_code == 201
@@ -117,7 +117,7 @@ def test_login_rifiutato_con_lo_stesso_errore(client, make_customer, email, pass
 
 
 def test_login_sbagliato_ripetuto_blocca_anche_la_password_giusta(
-    client, make_customer, monkeypatch
+    orologio, client, make_customer, monkeypatch
 ):
     monkeypatch.setattr(settings, "rate_limit_login_user_max", 3)
     make_customer("anna@example.com", "una-password-buona")

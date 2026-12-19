@@ -1,0 +1,73 @@
+name: Migration anteprima
+
+# L'integrazione Neon-Vercel dà a ogni branch git un database di anteprima (`preview/<branch>`),
+# copiato dallo schema di partenza: senza questo workflow le migration della PR lì non ci sono e
+# l'anteprima risponde 500 (ADR 0002, punto 3). A ogni push di un branch diverso da main si
+# aspetta che quel database esista e si lancia `alembic upgrade head`.
+# La migration può arrivare prima o dopo il codice nuovo: per questo vale la regola
+# expand/contract dell'ADR 0002. Serve il secret NEON_API_KEY; senza, il job si ferma.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch: # rilancio a mano sul branch scelto nel menu "Use workflow from"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-preview-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  migrate:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      # Non è un segreto: senza la chiave API non permette nulla.
+      NEON_PROJECT_ID: crimson-recipe-12652791
+    steps:
+      - name: Controlla che la chiave sia configurata
+        id: chiave
+        working-directory: .
+        run: |
+          if [ -z "$NEON_API_KEY" ]; then
+            echo "::notice::Secret NEON_API_KEY non configurato: migration dell'anteprima saltata."
+            echo "presente=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "presente=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.chiave.outputs.presente == 'true'
+
+      - name: Trova il database dell'anteprima
+        if: steps.chiave.outputs.presente == 'true'
+        working-directory: .
+        env:
+          # Valore passato come variabile d'ambiente, mai dentro lo script: niente injection.
+          GIT_BRANCH: ${{ github.ref_name }}
+        run: python3 scripts/neon_preview_db.py --project-id "$NEON_PROJECT_ID" --git-branch "$GIT_BRANCH"
+
+      - uses: astral-sh/setup-uv@v5
+        if: env.DATABASE_URL != ''
+        with:
+          working-directory: backend
+
+      - run: uv sync --frozen --no-dev
+        if: env.DATABASE_URL != ''
+
+      - name: Applica le migration
+        if: env.DATABASE_URL != ''
+        run: |
+          echo "Prima:"
+          uv run alembic current
+          uv run alembic upgrade head
+          echo "Dopo:"
+          uv run alembic current

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 /** Errore dell'API (messaggio già in italiano), annunciato dagli screen reader. */
 export function ErrorNote({ error }: { error: Error | null | undefined }) {
@@ -70,7 +71,8 @@ export function Overlay({ label, role = 'dialog', placement, onClose, children }
     }
   }
 
-  return (
+  // Nel body: dentro un contenitore animato con transform il `position: fixed` coprirebbe solo quello.
+  return createPortal(
     <div className={`waiter__overlay waiter__overlay--${placement}`} onClick={onClose}>
       <div
         ref={panel}
@@ -84,6 +86,7 @@ export function Overlay({ label, role = 'dialog', placement, onClose, children }
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

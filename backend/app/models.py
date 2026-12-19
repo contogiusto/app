@@ -127,6 +127,20 @@ class Restaurant(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class MenuCategory(Base):
+    """Categoria del menù di un ristorante. I piatti la citano per nome (`MenuItem.category`)."""
+
+    __tablename__ = "menu_category"
+    __table_args__ = (
+        Index("uq_menu_category_name", "restaurant_id", func.lower(text("name")), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    position: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+
 class MenuItem(Base):
     __tablename__ = "menu_item"
     __table_args__ = (CheckConstraint("price >= 0", name="menu_item_price_non_negative"),)

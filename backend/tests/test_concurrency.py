@@ -111,7 +111,7 @@ def test_proprio_conto_la_stessa_voce_si_paga_una_volta_sola(dati_committati):
     assert all(r.status_code in (201, 409) for r in risposte)
 
 
-def test_rate_limit_richieste_parallele_non_superano_il_limite(engine):
+def test_rate_limit_richieste_parallele_non_superano_il_limite(orologio, engine):
     from app import ratelimit
     from app.errors import TooManyRequests
 
@@ -131,7 +131,7 @@ def test_rate_limit_richieste_parallele_non_superano_il_limite(engine):
             conn.execute(text("TRUNCATE rate_limit_counter"))
 
 
-def test_login_sbagliato_parallelo_non_supera_il_limite(engine, monkeypatch):
+def test_login_sbagliato_parallelo_non_supera_il_limite(orologio, engine, monkeypatch):
     from app.config import settings
 
     monkeypatch.setattr(settings, "rate_limit_login_user_max", 3)
