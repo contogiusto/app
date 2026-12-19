@@ -1,6 +1,6 @@
 # 0007 — Romana vincolante, con avviso e più quote in un pagamento
 
-- **Stato:** in corso
+- **Stato:** completato
 - **Data:** 2026-12-19
 - **Design:** [docs/design/0007-romana-vincolante.md](../design/0007-romana-vincolante.md)
 - **PR:** (link, a lavoro finito)
@@ -21,28 +21,28 @@ Per: cliente al tavolo.
 Verificabili da test (backend e frontend) e da una prova nel browser del percorso cliente.
 
 **A. Romana vincolante (server)**
-- [ ] Dopo un pagamento `ROMANA` (o `SPLIT`, che paga come la romana) di qualunque metodo e stato, un pagamento del cliente `OWN` riceve 409 con un messaggio chiaro («Al tavolo si paga alla romana…»).
-- [ ] Dopo la romana, un `SPLIT` con un numero di parti diverso da quello in vigore riceve 409; con lo stesso numero è accettato (è la stessa quota).
-- [ ] I pagamenti `OWN` fatti prima della romana restano validi e contano come oggi (residuo e persone mancanti).
-- [ ] La vista pubblica del tavolo dice se il tavolo è ormai alla romana (`romana_locked`).
-- [ ] Concorrenza: un `OWN` e un `ROMANA` simultanei non passano entrambi se il `ROMANA` arriva prima (il blocco `FOR UPDATE` già esistente li mette in fila).
+- [x] Dopo un pagamento `ROMANA` (o `SPLIT`, che paga come la romana) di qualunque metodo e stato, un pagamento del cliente `OWN` riceve 409 con un messaggio chiaro («Al tavolo si paga alla romana…»).
+- [x] Dopo la romana, un `SPLIT` con un numero di parti diverso da quello in vigore riceve 409; con lo stesso numero è accettato (è la stessa quota).
+- [x] I pagamenti `OWN` fatti prima della romana restano validi e contano come oggi (residuo e persone mancanti).
+- [x] La vista pubblica del tavolo dice se il tavolo è ormai alla romana (`romana_locked`).
+- [x] Concorrenza: un `OWN` e un `ROMANA` simultanei non passano entrambi se il `ROMANA` arriva prima (il blocco `FOR UPDATE` già esistente li mette in fila).
 
 **B. Avviso prima della prima romana (frontend)**
-- [ ] Se il tavolo non è ancora alla romana, chi sceglie «Paga la tua quota» o «Dividi per un altro numero» vede un avviso: chi vuole pagare solo i propri piatti deve farlo prima; procedendo, da lì in poi tutti pagano alla romana. Non può proseguire senza confermare.
-- [ ] Se il tavolo è già alla romana, l'avviso non compare, e non compaiono «Scegli i tuoi piatti» né «Dividi per un altro numero»; si vede che il tavolo paga alla romana.
-- [ ] Se nel frattempo qualcuno ha pagato alla romana, chi stava pagando i propri piatti riceve il messaggio del server e torna al tavolo con le opzioni aggiornate (polling di 3 s).
+- [x] Se il tavolo non è ancora alla romana, chi sceglie «Paga la tua quota» o «Dividi per un altro numero» vede un avviso: chi vuole pagare solo i propri piatti deve farlo prima; procedendo, da lì in poi tutti pagano alla romana. Non può proseguire senza confermare.
+- [x] Se il tavolo è già alla romana, l'avviso non compare, e non compaiono «Scegli i tuoi piatti» né «Dividi per un altro numero»; si vede che il tavolo paga alla romana.
+- [x] Se nel frattempo qualcuno ha pagato alla romana, chi stava pagando i propri piatti riceve il messaggio del server e torna al tavolo con le opzioni aggiornate (polling di 3 s).
 
 **C. Più quote in un pagamento**
-- [ ] Chi paga alla romana (o dividi per X) sceglie il numero di quote, da 1 alle persone mancanti; l'importo lo calcola il server (`quote × quota`, e con tutte le quote mancanti l'intero residuo) e il frontend lo mostra soltanto.
-- [ ] Il pagamento conta come quelle persone (`Payment.people`): le persone mancanti scendono di quel numero.
-- [ ] Più quote delle persone mancanti, o meno di 1 → 422 con messaggio chiaro.
-- [ ] Scenario test: 4 coperti, totale 100,00 €; A paga 2 quote alla romana (50,00); restano 2 persone, quota 25,00; B paga 1 quota (25,00), C paga l'ultima (25,00) e il tavolo si chiude. Con 10,00 € e 3 coperti: 2 quote = 6,66, l'ultima 3,34.
-- [ ] `expected_amount` diverso dall'importo calcolato → 409 «Il conto è cambiato…», come oggi.
+- [x] Chi paga alla romana (o dividi per X) sceglie il numero di quote, da 1 alle persone mancanti; l'importo lo calcola il server (`quote × quota`, e con tutte le quote mancanti l'intero residuo) e il frontend lo mostra soltanto.
+- [x] Il pagamento conta come quelle persone (`Payment.people`): le persone mancanti scendono di quel numero.
+- [x] Più quote delle persone mancanti, o meno di 1 → 422 con messaggio chiaro.
+- [x] Scenario test: 4 coperti, totale 100,00 €; A paga 2 quote alla romana (50,00); restano 2 persone, quota 25,00; B paga 1 quota (25,00), C paga l'ultima (25,00) e il tavolo si chiude. Con 10,00 € e 3 coperti: 2 quote = 6,66, l'ultima 3,34.
+- [x] `expected_amount` diverso dall'importo calcolato → 409 «Il conto è cambiato…», come oggi.
 
 **Trasversali**
-- [ ] ADR che aggiorna l'0003; `docs/domain.md` e `CLAUDE.md` descrivono le nuove regole; OpenAPI e tipi del frontend allineati.
-- [ ] Ruff, pytest, lint, test e build del frontend verdi; i test esistenti di 0005 restano verdi salvo quelli che verificano proprio il mescolamento dopo la romana (aggiornati alla nuova regola).
-- [ ] Prova nel browser del percorso cliente su telefono: avviso, più quote, tavolo già alla romana.
+- [x] ADR che aggiorna l'0003; `docs/domain.md` e `CLAUDE.md` descrivono le nuove regole; OpenAPI e tipi del frontend allineati.
+- [x] Ruff, pytest, lint, test e build del frontend verdi; i test esistenti di 0005 restano verdi salvo quelli che verificano proprio il mescolamento dopo la romana (aggiornati alla nuova regola).
+- [x] Prova nel browser del percorso cliente su telefono: avviso, più quote, tavolo già alla romana.
 
 ## Fuori scope
 - Il cameriere alla cassa (vedi design: resta libero).

@@ -1,7 +1,7 @@
 # 0007 — Romana vincolante, con avviso e più quote in un pagamento (design)
 
 - **Intent:** [docs/intents/0007-romana-vincolante.md](../intents/0007-romana-vincolante.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** [0004 — La romana vincola il tavolo](../adr/0004-romana-vincolante.md) (aggiorna l'[0003](../adr/0003-modo-di-pagamento-per-pagamento.md))
 
 ## Contesto
@@ -64,14 +64,14 @@ Un frontend aperto prima del deploy non manda `shares` (vale 1) e non conosce `r
 - **Rischi:** test 0005 che mescolano OWN dopo ROMANA vanno riscritti (il comportamento cambia di proposito); `test_concurrency` deve restare verde. Quote multiple e "ultima quota = residuo": coperti dai test della funzione pura.
 
 ## Piano a task
-- [ ] 1. Test-first `importo_quote` (1 quota = `quota_romana`; N quote; tutte le mancanti = residuo; quota sotto il centesimo) e implementazione — verifica: pytest.
-- [ ] 2. Test-first romana vincolante in `test_payments.py`/`test_public.py`: OWN dopo ROMANA → 409, dopo SPLIT → 409, OWN prima resta valido, SPLIT con altre parti dopo → 409, con le stesse → 201, cassa libera dopo la romana; aggiornare i test 0005 che mescolavano dopo la romana — verifica: pytest.
-- [ ] 3. Test-first `shares` su `POST /payments` e `/quote` (scenario 100 €/4 coperti; 10 €/3 coperti; limiti 422; `people` salvato; `expected_amount`) e `romana_locked` nella vista — verifica: pytest.
-- [ ] 4. Caso concorrente OWN + ROMANA in `test_concurrency.py` — verifica: pytest.
-- [ ] 5. Export OpenAPI + `npm run api:types`; `client.ts` (`quote` con `shares`) — verifica: `test_openapi_sync`, `npm run build`.
-- [ ] 6. Frontend: `RomanaWarning`, `RomanaSelect`, stepper quote in `SplitSelect`, `QuotaAction` con `romana_locked`, `submit` con `shares` — test Vitest in `CustomerApp.test.tsx` (avviso blocca «Continua»; tavolo vincolato senza OWN/Split; più quote mandano `shares` e l'importo del server; 409 mostrato) — verifica: `npm run test`, lint.
-- [ ] 7. ADR 0004, `docs/domain.md`, `CLAUDE.md` — verifica: lettura.
-- [ ] 8. Prova nel browser (telefono) col DB locale, ristorante `prova`: tavolo nuovo, un OWN, avviso e prima romana con 2 quote, secondo telefono senza opzioni OWN/Split — verifica: schermate.
+- [x] 1. Test-first `importo_quote` (1 quota = `quota_romana`; N quote; tutte le mancanti = residuo; quota sotto il centesimo) e implementazione — verifica: pytest.
+- [x] 2. Test-first romana vincolante in `test_payments.py`/`test_public.py`: OWN dopo ROMANA → 409, dopo SPLIT → 409, OWN prima resta valido, SPLIT con altre parti dopo → 409, con le stesse → 201, cassa libera dopo la romana; aggiornare i test 0005 che mescolavano dopo la romana — verifica: pytest.
+- [x] 3. Test-first `shares` su `POST /payments` e `/quote` (scenario 100 €/4 coperti; 10 €/3 coperti; limiti 422; `people` salvato; `expected_amount`) e `romana_locked` nella vista — verifica: pytest.
+- [x] 4. Caso concorrente OWN + ROMANA in `test_concurrency.py` — verifica: pytest.
+- [x] 5. Export OpenAPI + `npm run api:types`; `client.ts` (`quote` con `shares`) — verifica: `test_openapi_sync`, `npm run build`.
+- [x] 6. Frontend: `RomanaWarning`, `RomanaSelect`, stepper quote in `SplitSelect`, `QuotaAction` con `romana_locked`, `submit` con `shares` — test Vitest in `CustomerApp.test.tsx` (avviso blocca «Continua»; tavolo vincolato senza OWN/Split; più quote mandano `shares` e l'importo del server; 409 mostrato) — verifica: `npm run test`, lint.
+- [x] 7. ADR 0004, `docs/domain.md`, `CLAUDE.md` — verifica: lettura.
+- [x] 8. Prova nel browser (telefono) col DB locale, ristorante `prova`: tavolo nuovo, un OWN, avviso e prima romana con 2 quote, secondo telefono senza opzioni OWN/Split — verifica: schermate.
 
 ## Test e verifica
 Criteri A e C dai test backend (pytest, inclusa la concorrenza); B e la parte cliente di C da Vitest e dalla prova nel browser; trasversali dai controlli della CI.
