@@ -3,12 +3,18 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, type MenuItemOut, type StaffTable } from '../api/client'
+import { ApiError, type MenuCategoryOut, type MenuItemOut, type StaffTable } from '../api/client'
 import { AuthContext } from '../staff/auth'
 import AdminApp from './AdminApp'
 
 const mocks = vi.hoisted(() => ({
-  menu: { all: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  menu: {
+    all: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    categories: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
+  },
   tables: { list: vi.fn(), create: vi.fn(), regenerateQr: vi.fn(), qr: vi.fn() },
 }))
 
@@ -30,6 +36,13 @@ const MENU: MenuItemOut[] = [
   dish(),
   dish({ id: 2, name: 'Tiramisù', category: 'Dolci', price: '5.00', available: false }),
   dish({ id: 3, name: 'Bruschetta', category: 'Antipasti', price: '4.00' }),
+]
+
+const CATEGORIES: MenuCategoryOut[] = [
+  { id: 1, name: 'Antipasti', position: 0, item_count: 1 },
+  { id: 2, name: 'Primi', position: 1, item_count: 1 },
+  { id: 3, name: 'Contorni', position: 2, item_count: 0 },
+  { id: 4, name: 'Dolci', position: 3, item_count: 1 },
 ]
 
 const TABLES: StaffTable[] = [
@@ -62,6 +75,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.menu.all.mockResolvedValue(MENU)
+  mocks.menu.categories.list.mockResolvedValue(CATEGORIES)
   mocks.tables.list.mockResolvedValue(TABLES)
   mocks.tables.qr.mockResolvedValue(new Blob(['<svg/>'], { type: 'image/svg+xml' }))
   URL.createObjectURL = vi.fn(() => 'blob:qr')
@@ -74,7 +88,10 @@ describe('menu', () => {
     renderAt('/admin/menu')
     expect(await screen.findByText('3 piatti · 1 non disponibili')).toBeInTheDocument()
     const sections = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
-    expect(sections).toEqual(['Antipasti', 'Primi', 'Dolci'])
+    expect(sections).toEqual(['Antipasti', 'Primi', 'Contorni', 'Dolci'])
+    expect(
+      within(screen.getByRole('region', { name: 'Contorni' })).getByText('Nessun piatto in questa categoria'),
+    ).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Primi' })).getByText('8,50 €')).toBeInTheDocument()
     expect(screen.getByText('Non disponibile')).toBeInTheDocument()
   })
@@ -91,8 +108,15 @@ describe('menu', () => {
     await user.click(await screen.findByRole('button', { name: /Nuovo piatto/ }))
     const dialog = screen.getByRole('dialog', { name: 'Nuovo piatto' })
     await user.type(within(dialog).getByLabelText('Nome'), '  Tagliolini  ')
-    await user.clear(within(dialog).getByLabelText('Categoria'))
-    await user.type(within(dialog).getByLabelText('Categoria'), 'Primi')
+    const select = within(dialog).getByLabelText('Categoria')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Antipasti',
+      'Primi',
+      'Contorni',
+      'Dolci',
+      'Nuova categoria…',
+    ])
+    await user.selectOptions(select, 'Primi')
     await user.type(within(dialog).getByLabelText('Prezzo €'), '12,5')
     await user.click(within(dialog).getByRole('button', { name: 'Salva piatto' }))
     expect(mocks.menu.create).toHaveBeenCalledWith({
@@ -103,6 +127,44 @@ describe('menu', () => {
     })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(mocks.menu.all).toHaveBeenCalledTimes(2)
+    expect(mocks.menu.categories.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('crea un piatto in una categoria nuova scritta al volo', async () => {
+    const user = userEvent.setup()
+    mocks.menu.create.mockResolvedValue(dish({ id: 4 }))
+    renderAt('/admin/menu')
+    await user.click(await screen.findByRole('button', { name: /Nuovo piatto/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Nuovo piatto' })
+    await user.type(within(dialog).getByLabelText('Nome'), 'Spritz')
+    await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'Nuova categoria…')
+    await user.type(within(dialog).getByLabelText('Nome della nuova categoria'), 'Aperitivi')
+    await user.type(within(dialog).getByLabelText('Prezzo €'), '6')
+    await user.click(within(dialog).getByRole('button', { name: 'Salva piatto' }))
+    expect(mocks.menu.create).toHaveBeenCalledWith({
+      name: 'Spritz',
+      category: 'Aperitivi',
+      price: '6.00',
+      available: true,
+    })
+  })
+
+  it('da una categoria vuota si aggiunge un piatto già in quella categoria', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/menu')
+    const contorni = await screen.findByRole('region', { name: 'Contorni' })
+    await user.click(within(contorni).getByRole('button', { name: /Aggiungi un piatto/ }))
+    expect(screen.getByLabelText('Categoria')).toHaveValue('Contorni')
+  })
+
+  it('senza categorie la finestra del piatto chiede subito il nome della categoria', async () => {
+    const user = userEvent.setup()
+    mocks.menu.all.mockResolvedValue([])
+    mocks.menu.categories.list.mockResolvedValue([])
+    renderAt('/admin/menu')
+    expect(await screen.findByText(/crea le categorie/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Nuovo piatto/ }))
+    expect(screen.getByLabelText('Nome della nuova categoria')).toBeInTheDocument()
   })
 
   it('non invia un prezzo non valido e lo dice', async () => {
@@ -205,6 +267,62 @@ describe('menu', () => {
     mocks.menu.all.mockRejectedValue(new ApiError(0, 'Connessione assente: riprova tra poco'))
     renderAt('/admin/menu')
     expect(await screen.findByRole('alert')).toHaveTextContent('Connessione assente')
+  })
+})
+
+describe('categorie', () => {
+  async function openCategories() {
+    const user = userEvent.setup()
+    renderAt('/admin/menu')
+    await user.click(await screen.findByRole('button', { name: /Categorie/ }))
+    return { user, dialog: screen.getByRole('dialog', { name: 'Categorie del menù' }) }
+  }
+
+  it('crea una categoria e ricarica elenco e piatti', async () => {
+    mocks.menu.categories.create.mockResolvedValue({ id: 5, name: 'Bevande', position: 4, item_count: 0 })
+    const { user, dialog } = await openCategories()
+    await user.type(within(dialog).getByLabelText('Nuova categoria'), 'Bevande')
+    await user.click(within(dialog).getByRole('button', { name: /Aggiungi/ }))
+    expect(mocks.menu.categories.create).toHaveBeenCalledWith('Bevande')
+    await waitFor(() => expect(mocks.menu.categories.list).toHaveBeenCalledTimes(2))
+    expect(mocks.menu.all).toHaveBeenCalledTimes(2)
+    expect(within(dialog).getByLabelText('Nuova categoria')).toHaveValue('')
+  })
+
+  it('rinomina una categoria', async () => {
+    mocks.menu.categories.rename.mockResolvedValue({ ...CATEGORIES[1], name: 'Primi piatti' })
+    const { user, dialog } = await openCategories()
+    await user.click(within(dialog).getByRole('button', { name: 'Rinomina Primi' }))
+    const input = within(dialog).getByLabelText('Nuovo nome di Primi')
+    await user.clear(input)
+    await user.type(input, 'Primi piatti')
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+    expect(mocks.menu.categories.rename).toHaveBeenCalledWith(2, 'Primi piatti')
+  })
+
+  it('sposta una categoria mandando il nuovo ordine completo', async () => {
+    mocks.menu.categories.reorder.mockResolvedValue(CATEGORIES)
+    const { user, dialog } = await openCategories()
+    expect(within(dialog).getByRole('button', { name: 'Sposta su Antipasti' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Sposta giù Dolci' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Sposta giù Primi' }))
+    expect(mocks.menu.categories.reorder).toHaveBeenCalledWith([1, 3, 2, 4])
+  })
+
+  it('elimina solo le categorie vuote', async () => {
+    mocks.menu.categories.remove.mockResolvedValue(undefined)
+    const { user, dialog } = await openCategories()
+    expect(within(dialog).getByRole('button', { name: 'Elimina Primi' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Elimina Contorni' }))
+    expect(mocks.menu.categories.remove).toHaveBeenCalledWith(3)
+  })
+
+  it('mostra l’errore del server (nome doppio)', async () => {
+    mocks.menu.categories.create.mockRejectedValue(new ApiError(409, 'Esiste già la categoria «Primi»'))
+    const { user, dialog } = await openCategories()
+    await user.type(within(dialog).getByLabelText('Nuova categoria'), 'primi')
+    await user.click(within(dialog).getByRole('button', { name: /Aggiungi/ }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Esiste già la categoria')
   })
 })
 

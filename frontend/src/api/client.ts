@@ -10,6 +10,7 @@ type Schemas = components['schemas']
 export type TokenResponse = Schemas['TokenResponse']
 export type UserOut = Schemas['UserOut']
 export type MenuItemOut = Schemas['MenuItemOut']
+export type MenuCategoryOut = Schemas['MenuCategoryOut']
 export type PublicTable = Schemas['PublicTableOut']
 export type PublicSession = Schemas['PublicSessionOut']
 export type PaymentIn = Schemas['PaymentIn']
@@ -303,6 +304,18 @@ export const api = {
       update: (itemId: number, item: MenuItemIn) =>
         authed<MenuItemOut>(`/api/menu/${itemId}`, { method: 'PUT', body: item }),
       remove: (itemId: number) => authed<void>(`/api/menu/${itemId}`, { method: 'DELETE' }),
+      /** Categorie del ristorante nell'ordine scelto (lettura staff, scrittura solo ADMIN). */
+      categories: {
+        list: () => authed<MenuCategoryOut[]>('/api/menu/categories'),
+        create: (name: string) =>
+          authed<MenuCategoryOut>('/api/menu/categories', { method: 'POST', body: { name } }),
+        rename: (categoryId: number, name: string) =>
+          authed<MenuCategoryOut>(`/api/menu/categories/${categoryId}`, { method: 'PUT', body: { name } }),
+        remove: (categoryId: number) =>
+          authed<void>(`/api/menu/categories/${categoryId}`, { method: 'DELETE' }),
+        reorder: (ids: number[]) =>
+          authed<MenuCategoryOut[]>('/api/menu/categories/order', { method: 'PUT', body: { ids } }),
+      },
     },
   },
 

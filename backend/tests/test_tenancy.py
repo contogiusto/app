@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.models import (
+    MenuCategory,
     MenuItem,
     OrderItem,
     Payment,
@@ -31,7 +32,8 @@ def _locale(db, slug, name):
     piatto = MenuItem(
         restaurant_id=r.id, name=f"Pizza {slug}", category="Primi", price=Decimal("8")
     )
-    db.add_all([tavolo, piatto])
+    categoria = MenuCategory(restaurant_id=r.id, name="Primi", position=0)
+    db.add_all([tavolo, piatto, categoria])
     db.flush()
     sessione = TableSession(table_id=tavolo.id, coperti=2)
     db.add(sessione)
@@ -56,6 +58,7 @@ def _locale(db, slug, name):
         "sessione": sessione,
         "riga": riga,
         "pagamento": pagamento,
+        "categoria": categoria,
     }
 
 
@@ -102,7 +105,37 @@ def test_sessioni_aperte_solo_del_proprio_ristorante(client, due, utenti):
     assert [s["id"] for s in r.json()] == [a["sessione"].id]
 
 
+def test_categorie_solo_del_proprio_ristorante(client, due, utenti):
+    a, _ = due
+    r = client.get("/api/menu/categories", headers=utenti["waiter"])
+    assert [(c["id"], c["item_count"]) for c in r.json()] == [(a["categoria"].id, 1)]
+
+
 # ---------- scrittura e accesso a risorse altrui: sempre 404 ----------
+
+
+def test_categoria_altrui_404(client, db, due, utenti):
+    a, b = due
+    url = f"/api/menu/categories/{b['categoria'].id}"
+    assert client.put(url, json={"name": "Mia"}, headers=utenti["admin"]).status_code == 404
+    assert client.delete(url, headers=utenti["admin"]).status_code == 404
+    db.refresh(b["categoria"])
+    db.refresh(b["piatto"])
+    assert b["categoria"].name == "Primi" and b["piatto"].category == "Primi"
+    # Rinominare la propria "Primi" non tocca i piatti "Primi" dell'altro locale.
+    url = f"/api/menu/categories/{a['categoria'].id}"
+    assert (
+        client.put(url, json={"name": "Primi piatti"}, headers=utenti["admin"]).status_code == 200
+    )
+    db.refresh(b["piatto"])
+    assert b["piatto"].category == "Primi"
+    # Il nome esiste nell'altro locale ma non nel mio: si può creare.
+    r = client.post("/api/menu/categories", json={"name": "Primi"}, headers=utenti["admin"])
+    assert r.status_code == 201
+    # Riordinare con l'id di una categoria altrui: rifiutato.
+    ids = [a["categoria"].id, r.json()["id"], b["categoria"].id]
+    r = client.put("/api/menu/categories/order", json={"ids": ids}, headers=utenti["admin"])
+    assert r.status_code == 422
 
 
 def test_crea_piatto_e_tavolo_nel_proprio_ristorante(client, db, due, utenti):

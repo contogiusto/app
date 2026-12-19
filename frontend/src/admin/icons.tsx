@@ -12,6 +12,14 @@ const PATHS = {
       <path d="M7 14h10v7H7z" />
     </g>
   ),
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  tag: (
+    <g>
+      <path d="M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </g>
+  ),
   book: <path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13" />,
 } satisfies Record<string, ReactNode>
 
