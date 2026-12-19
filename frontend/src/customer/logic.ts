@@ -25,6 +25,24 @@ export function toPaymentItems(selection: Selection): NonNullable<PaymentIn['ite
     .map(([id, quantity]) => ({ order_item_id: Number(id), quantity }))
 }
 
+/** Voci del conto iniziale (ordinate prima del primo pagamento): si dividono alla romana. */
+export function initialItems(items: OrderItem[]): OrderItem[] {
+  return items.filter((item) => !item.extra)
+}
+
+/** Voci extra (ADR 0005): si pagano per voce. Con `onlyOpen`, solo quelle con qualcosa da pagare. */
+export function extraItems(items: OrderItem[], onlyOpen = false): OrderItem[] {
+  return items.filter((item) => item.extra && (!onlyOpen || remaining(item) > 0))
+}
+
+/** Extra già pagati da questa persona: i suoi pagamenti che non coprono una quota (0 persone). */
+export function myExtrasCents(session: PublicSession, me: string | null): number {
+  if (!me) return 0
+  return session.payments
+    .filter((p) => p.customer_nickname === me && p.people === 0)
+    .reduce((sum, p) => sum + parseMoney(p.amount), 0)
+}
+
 /** Come paga questa persona: il modo è del singolo pagamento, non del tavolo. */
 export type PayMode = 'ROMANA' | 'SPLIT' | 'OWN'
 

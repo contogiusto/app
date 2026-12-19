@@ -7,7 +7,7 @@ import { parseMoney } from '../lib/money'
 import { Icon, type IconName } from '../ui/Icon'
 import { Body, Footer, Head, Screen } from '../ui/layout'
 import { CategoryDot, Initial, Money, Progress, Stepper } from '../ui/primitives'
-import { fullName, remaining, tableProgress, type Selection } from './logic'
+import { extraItems, fullName, initialItems, remaining, tableProgress, type Selection } from './logic'
 import type { MyPayment } from './storage'
 
 type PayMethod = 'ONLINE' | 'CASH'
@@ -231,10 +231,12 @@ export function Hub({
   account,
   notice,
   canSplit = true,
+  myExtrasCents = 0,
   onLogout,
   onPay,
   onChooseSplit,
   onChooseOwn,
+  onPayExtras,
 }: {
   table: PublicTable
   session: PublicSession
@@ -246,16 +248,29 @@ export function Hub({
   notice?: string | null
   /** Esiste un numero valido per «dividi per» (più di chi ha pagato, al massimo i coperti). */
   canSplit?: boolean
+  /** Extra già pagati da questa persona (pagamenti a parte, ADR 0005). */
+  myExtrasCents?: number
   onLogout: () => void
   onPay: () => void
   onChooseSplit: () => void
   onChooseOwn: () => void
+  /** Pagare solo gli extra, piatto per piatto. */
+  onPayExtras?: () => void
 }) {
   const progress = tableProgress(session)
   const total = parseMoney(session.total)
+  const initialTotal = parseMoney(session.initial_total)
+  const extrasLeft = parseMoney(session.extras_remaining)
   const share = session.next_share === null ? null : parseMoney(session.next_share)
   const hasFreeItems = session.items.some((item) => remaining(item) > 0)
-  const dishes = session.items.reduce((sum, item) => sum + item.quantity, 0)
+  const ordered = initialItems(session.items)
+  const extras = extraItems(session.items)
+  const dishes = ordered.reduce((sum, item) => sum + item.quantity, 0)
+  const payExtras = extrasLeft > 0 && onPayExtras && (
+    <button type="button" className="btn btn--ghost btn--block" onClick={onPayExtras}>
+      <Icon name="receipt" size={18} /> Paga i tuoi extra
+    </button>
+  )
 
   const paidLabel = (
     <>
@@ -356,6 +371,12 @@ export function Hub({
                 </>
               )}
             </p>
+            {myExtrasCents > 0 && (
+              <p style={{ fontSize: 13, color: 'var(--ok-deep)', marginTop: 4 }}>
+                Extra pagati: <Money cents={myExtrasCents} />
+              </p>
+            )}
+            {payExtras && <div style={{ marginTop: 12 }}>{payExtras}</div>}
             <PostPaymentNote signedIn={account} />
           </section>
         ) : (
@@ -368,7 +389,8 @@ export function Hub({
               {share !== null ? <Money cents={share} animate /> : <span style={{ fontSize: 18 }}>—</span>}
             </div>
             <QuotaAction
-              total={total}
+              total={initialTotal}
+              extras={payExtras || null}
               parts={session.parts}
               locked={session.romana_locked}
               canSplit={canSplit}
@@ -384,11 +406,11 @@ export function Hub({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '4px 2px 10px' }}>
           <h2 className="eyebrow">Ordini al tavolo</h2>
           <span style={{ fontSize: 12.5, color: 'var(--text-3)' }} className="tnum">
-            {dishes} piatti · <Money cents={total} />
+            {dishes} piatti · <Money cents={initialTotal} />
           </span>
         </div>
-        <ul className="card" style={{ overflow: 'hidden', listStyle: 'none', padding: 0, margin: 0 }}>
-          {session.items.map((item, index) => (
+        <ul aria-label="Ordini al tavolo" className="card" style={{ overflow: 'hidden', listStyle: 'none', padding: 0, margin: 0 }}>
+          {ordered.map((item, index) => (
             <li
               key={item.id}
               className="pop"
@@ -403,6 +425,7 @@ export function Hub({
             </li>
           ))}
         </ul>
+        {extras.length > 0 && <ExtrasCard items={extras} leftCents={extrasLeft} />}
         <div style={{ height: 8 }} />
       </Body>
     </Screen>
@@ -411,6 +434,7 @@ export function Hub({
 
 function QuotaAction({
   total,
+  extras,
   parts,
   locked,
   canSplit,
@@ -421,6 +445,8 @@ function QuotaAction({
   onChooseOwn,
 }: {
   total: number
+  /** Pulsante «Paga i tuoi extra», se ci sono extra da pagare. */
+  extras: ReactNode
   parts: number
   /** Qualcuno ha già pagato alla romana: si paga solo così (lo impone anche il server). */
   locked: boolean
@@ -438,7 +464,15 @@ function QuotaAction({
   if (total === 0) {
     return note('Ancora nessun ordine: il conto comparirà quando il cameriere inserirà i piatti.')
   }
-  if (!canPayShare) return note('Il conto è già coperto.')
+  if (!canPayShare) {
+    if (!extras) return note('Il conto è già coperto.')
+    return (
+      <>
+        {note('Il conto iniziale è pagato: restano gli extra, da pagare per piatto.')}
+        {extras}
+      </>
+    )
+  }
   return (
     <>
       {note(
@@ -549,11 +583,56 @@ const sharesText = (shares: number) =>
     ? 'Paghi la tua quota.'
     : `Paghi ${shares} quote: per te e per ${shares === 2 ? 'un’altra persona' : `altre ${shares - 1} persone`}.`
 
+/** Gli extra che chi paga la quota può aggiungere (ADR 0005). */
+export type ExtrasAddOn = {
+  /** Extra con qualcosa ancora da pagare. */
+  items: PublicSession['items']
+  selection: Selection
+  /** Totale degli extra scelti, in centesimi. */
+  cents: number
+  onChange: (itemId: number, quantity: number) => void
+}
+
+const NO_EXTRAS: ExtrasAddOn = { items: [], selection: {}, cents: 0, onChange: () => {} }
+
+/**
+ * Sotto la quota: con l'ultima quota la nota sugli extra rimasti (compresi nella cifra del
+ * server), altrimenti la scelta dei propri extra. Dice quanto aggiungere alla quota.
+ */
+function extrasAddOn(addOn: ExtrasAddOn, quoteExtras: string | undefined) {
+  const included = quoteExtras ? parseMoney(quoteExtras) : 0
+  const added = included > 0 ? 0 : addOn.cents
+  const node =
+    included > 0 ? (
+      <p className="pop" style={{ fontSize: 13.5, color: 'var(--text-2)', margin: '14px 2px 0' }}>
+        Comprende gli extra non pagati: <Money cents={included} />
+      </p>
+    ) : addOn.items.length > 0 ? (
+      <section style={{ marginTop: 18 }}>
+        <h2 className="eyebrow" style={{ margin: '0 2px 10px' }}>
+          Aggiungi i tuoi extra
+        </h2>
+        <ItemPicker items={addOn.items} selection={addOn.selection} onChange={addOn.onChange} />
+      </section>
+    ) : null
+  return { added, node }
+}
+
+function TotalRow({ cents }: { cents: number }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 15 }}>
+      <span style={{ color: 'var(--text-2)' }}>Totale da pagare</span>
+      <Money cents={cents} style={{ fontWeight: 700, fontSize: 18 }} />
+    </div>
+  )
+}
+
 export function RomanaSelect({
   tableId,
   token,
   peopleLeft,
   locked,
+  extras = NO_EXTRAS,
   onBack,
   onContinue,
 }: {
@@ -563,8 +642,10 @@ export function RomanaSelect({
   peopleLeft: number
   /** Il tavolo è già alla romana: niente avviso. */
   locked: boolean
+  extras?: ExtrasAddOn
   onBack: () => void
-  onContinue: (shares: number, cents: number) => void
+  /** `withExtras`: il totale comprende gli extra scelti (da mandare come voci). */
+  onContinue: (shares: number, cents: number, withExtras: boolean) => void
 }) {
   const [shares, setShares] = useState(1)
   const [confirmed, setConfirmed] = useState(locked)
@@ -576,6 +657,7 @@ export function RomanaSelect({
     retry: false,
   })
   const amount = quote.data?.shares === wanted ? parseMoney(quote.data.amount) : null
+  const addOn = extrasAddOn(extras, quote.data?.extras_amount)
   const ready = amount !== null && (locked || confirmed)
   return (
     <Screen>
@@ -591,13 +673,15 @@ export function RomanaSelect({
           {peopleLeft > 1 && <SharesRow shares={wanted} max={peopleLeft} onChange={setShares} />}
           <ErrorNote message={quote.error ? quote.error.message : null} />
         </section>
+        {addOn.node}
       </Body>
       <Footer>
+        {amount !== null && addOn.added > 0 && <TotalRow cents={amount + addOn.added} />}
         <button
           type="button"
           className="btn btn--block btn--lg"
           disabled={!ready}
-          onClick={() => ready && amount !== null && onContinue(wanted, amount)}
+          onClick={() => ready && amount !== null && onContinue(wanted, amount + addOn.added, addOn.added > 0)}
         >
           Continua <Icon name="arrow" size={18} />
         </button>
@@ -614,6 +698,7 @@ export function SplitSelect({
   peoplePaid,
   initialParts,
   maxParts,
+  extras = NO_EXTRAS,
   onBack,
   onContinue,
 }: {
@@ -624,8 +709,10 @@ export function SplitSelect({
   initialParts: number
   /** I coperti: non si divide per un numero più alto (lo impone il server). */
   maxParts: number
+  extras?: ExtrasAddOn
   onBack: () => void
-  onContinue: (parts: number, shares: number, cents: number) => void
+  /** `withExtras`: il totale comprende gli extra scelti (da mandare come voci). */
+  onContinue: (parts: number, shares: number, cents: number, withExtras: boolean) => void
 }) {
   const [parts, setParts] = useState(initialParts)
   const [shares, setShares] = useState(1)
@@ -642,6 +729,7 @@ export function SplitSelect({
   })
   const amount =
     quote.data?.parts === parts && quote.data.shares === wanted ? parseMoney(quote.data.amount) : null
+  const addOn = extrasAddOn(extras, quote.data?.extras_amount)
   const ready = amount !== null && confirmed
   return (
     <Screen>
@@ -670,13 +758,17 @@ export function SplitSelect({
           {maxShares > 1 && <SharesRow shares={wanted} max={maxShares} onChange={setShares} />}
           <ErrorNote message={quote.error ? quote.error.message : null} />
         </section>
+        {addOn.node}
       </Body>
       <Footer>
+        {amount !== null && addOn.added > 0 && <TotalRow cents={amount + addOn.added} />}
         <button
           type="button"
           className="btn btn--block btn--lg"
           disabled={!ready}
-          onClick={() => ready && amount !== null && onContinue(parts, wanted, amount)}
+          onClick={() =>
+            ready && amount !== null && onContinue(parts, wanted, amount + addOn.added, addOn.added > 0)
+          }
         >
           Continua <Icon name="arrow" size={18} />
         </button>
@@ -687,11 +779,104 @@ export function SplitSelect({
 
 // ============ PROPRIO CONTO: SCELTA DEI PIATTI ============
 
+/** Le voci con qualcosa ancora da pagare, con la quantità scelta da questa persona. */
+function ItemPicker({
+  items,
+  selection,
+  onChange,
+}: {
+  items: PublicSession['items']
+  selection: Selection
+  onChange: (itemId: number, quantity: number) => void
+}) {
+  const free = items.filter((item) => remaining(item) > 0)
+  return (
+    <ul className="card" style={{ overflow: 'hidden', listStyle: 'none', padding: 0, margin: 0 }}>
+      {free.map((item, index) => (
+        <li
+          key={item.id}
+          style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: index ? '1px solid var(--border)' : 'none' }}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 600 }}>{item.name}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-3)' }} className="tnum">
+              <Money cents={parseMoney(item.unit_price)} /> · {remaining(item)} disp.
+            </div>
+          </div>
+          <Stepper
+            label={item.name}
+            value={selection[item.id] ?? 0}
+            min={0}
+            max={remaining(item)}
+            onChange={(value) => onChange(item.id, value)}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Gli extra del tavolo (ordinati dopo il primo pagamento): cosa c'è e quanto resta da pagare. */
+function ExtrasCard({ items, leftCents }: { items: PublicSession['items']; leftCents: number }) {
+  return (
+    <section style={{ marginTop: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 2px 10px' }}>
+        <h2 className="eyebrow">Extra</h2>
+        <span style={{ fontSize: 12.5, color: 'var(--text-3)' }}>Si pagano per piatto</span>
+      </div>
+      <div className="card" style={{ overflow: 'hidden' }}>
+        <ul aria-label="Extra" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {items.map((item, index) => {
+            const paid = item.paid_quantity
+            return (
+              <li
+                key={item.id}
+                className="pop"
+                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: index ? '1px solid var(--border)' : 'none' }}
+              >
+                <span className="tnum" style={{ fontWeight: 700, fontSize: 14, color: 'var(--accent)', minWidth: 22 }}>
+                  {item.quantity}×
+                </span>
+                <CategoryDot category={item.category} />
+                <span style={{ flex: 1, fontSize: 14.5 }}>
+                  {item.name}
+                  {paid > 0 && (
+                    <span className="tnum" style={{ display: 'block', fontSize: 12, color: 'var(--ok-deep)' }}>
+                      {paid === item.quantity ? 'Pagato' : `Pagati ${paid} di ${item.quantity}`}
+                    </span>
+                  )}
+                </span>
+                <Money cents={parseMoney(item.line_total)} style={{ fontSize: 13.5, color: 'var(--text-2)' }} />
+              </li>
+            )
+          })}
+        </ul>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            padding: '12px 16px',
+            borderTop: '1px solid var(--border)',
+            background: 'var(--surface-2)',
+            fontSize: 14,
+            fontWeight: 600,
+          }}
+        >
+          <span>Extra da pagare</span>
+          <Money cents={leftCents} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function OwnSelect({
   items,
   selection,
   totalCents,
   limitCents,
+  title = 'I tuoi piatti',
+  sub = 'Seleziona cosa hai consumato. Le quantità già coperte da altri sono escluse.',
   onChange,
   onBack,
   onContinue,
@@ -701,42 +886,18 @@ export function OwnSelect({
   totalCents: number
   /** Quanto resta da pagare al tavolo: oltre non si può selezionare. */
   limitCents: number
+  title?: string
+  sub?: string
   onChange: (itemId: number, quantity: number) => void
   onBack: () => void
   onContinue: () => void
 }) {
-  const free = items.filter((item) => remaining(item) > 0)
   const over = totalCents > limitCents
   return (
     <Screen>
-      <Head
-        title="I tuoi piatti"
-        sub="Seleziona cosa hai consumato. Le quantità già coperte da altri sono escluse."
-        onBack={onBack}
-      />
+      <Head title={title} sub={sub} onBack={onBack} />
       <Body>
-        <ul className="card" style={{ overflow: 'hidden', listStyle: 'none', padding: 0, margin: 0 }}>
-          {free.map((item, index) => (
-            <li
-              key={item.id}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: index ? '1px solid var(--border)' : 'none' }}
-            >
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 600 }}>{item.name}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-3)' }} className="tnum">
-                  <Money cents={parseMoney(item.unit_price)} /> · {remaining(item)} disp.
-                </div>
-              </div>
-              <Stepper
-                label={item.name}
-                value={selection[item.id] ?? 0}
-                min={0}
-                max={remaining(item)}
-                onChange={(value) => onChange(item.id, value)}
-              />
-            </li>
-          ))}
-        </ul>
+        <ItemPicker items={items} selection={selection} onChange={onChange} />
       </Body>
       <Footer>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: 15 }}>
@@ -812,12 +973,15 @@ function MethodCard({
 
 export function Method({
   amountCents,
+  what = 'La tua quota è',
   pending,
   error,
   onBack,
   onPay,
 }: {
   amountCents: number
+  /** Cosa si sta pagando, prima della cifra ("La tua quota è", "Da pagare"). */
+  what?: string
   pending: boolean
   error: string | null
   onBack: () => void
@@ -825,7 +989,7 @@ export function Method({
 }) {
   return (
     <Screen>
-      <Head title="Come paghi?" sub={<>La tua quota è <Money cents={amountCents} /></>} onBack={onBack} />
+      <Head title="Come paghi?" sub={<>{what} <Money cents={amountCents} /></>} onBack={onBack} />
       <Body>
         <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <MethodCard method="ONLINE" title="Paga online" sub="Pagamento immediato" icon="card" disabled={pending} onClick={() => onPay('ONLINE')} />
