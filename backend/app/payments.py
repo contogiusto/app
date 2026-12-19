@@ -335,15 +335,17 @@ def crea_pagamento(
                 "Al tavolo si paga alla romana: non si possono più pagare solo i propri piatti"
             )
         importo = _somma(voci)
+        _entro_il_conto_iniziale(c, voci)
         if importo > c.residuo:
             raise Conflict(f"Il residuo è {c.residuo}: scegli meno piatti")
         # Un pagamento di soli extra non conta come persona: la quota resta da pagare.
         persone = 0 if solo_extra else 1
     else:
         if mode == PaymentMode.SPLIT:
-            parti = _parti_per_split(session, pagamenti, split_count)
-            if vincolato and parti != parti_effettive(session):
+            # Il vincolo viene prima: a tavolo alla romana l'unico numero valido è quello in vigore.
+            if vincolato and split_count != parti_effettive(session):
                 raise Conflict(f"Al tavolo si paga alla romana in {parti_effettive(session)} parti")
+            parti = _parti_per_split(session, pagamenti, split_count)
         else:
             parti = parti_effettive(session)
         mancanti = persone_mancanti(session, pagamenti, parti)
@@ -393,12 +395,6 @@ def registra_alla_cassa(
         raise Invalid("Indica i piatti oppure un importo")
     pagamenti = _pagamenti(db, session_id)
     c = _da_pagare(conti(db, session, pagamenti))
-    mancanti = persone_mancanti(session, pagamenti)
-    if people > mancanti:
-        raise Invalid(
-            f"{'Manca 1 persona' if mancanti == 1 else f'Mancano {mancanti} persone'} al conto: "
-            f"non si può registrare un pagamento per {people}"
-        )
     voci: list[tuple[OrderItem, int]] = []
     if selezione is not None:
         voci = _voci_own(db, session, selezione)
@@ -409,8 +405,15 @@ def registra_alla_cassa(
         people = 0
     elif people == 0:
         raise Invalid("Indica per quante persone si paga")
+    mancanti = persone_mancanti(session, pagamenti)
+    if people > mancanti:
+        raise Invalid(
+            f"{'Manca 1 persona' if mancanti == 1 else f'Mancano {mancanti} persone'} al conto: "
+            f"non si può registrare un pagamento per {people}"
+        )
     if importo is None or importo <= 0:
         raise Invalid("L'importo deve essere maggiore di zero")
+    _entro_il_conto_iniziale(c, voci)
     if importo > c.residuo:
         raise Conflict(f"Il residuo è {c.residuo}: l'importo è troppo alto")
     if not voci and importo > c.residuo_iniziale:
@@ -434,6 +437,19 @@ def registra_alla_cassa(
 
 def _somma(voci: list[tuple[OrderItem, int]]) -> Decimal:
     return sum((item.unit_price * qty for item, qty in voci), Decimal("0.00"))
+
+
+def _entro_il_conto_iniziale(c: Conti, voci: list[tuple[OrderItem, int]]) -> None:
+    """I piatti della comanda iniziale non superano il suo residuo. Le quote alla romana non
+    registrano piatti, quindi le quantità "libere" non bastano: senza questo limite si pagherebbe
+    due volte il conto iniziale e gli extra resterebbero senza residuo (ADR 0005)."""
+    if c.totale_extra == 0:
+        return  # un conto solo: basta il controllo sul residuo, con il suo messaggio
+    iniziale = _somma([(item, qty) for item, qty in voci if not item.extra])
+    if iniziale > c.residuo_iniziale:
+        raise Conflict(
+            f"Il conto iniziale ha ancora {c.residuo_iniziale} da pagare: scegli meno piatti"
+        )
 
 
 def prossima_quota(db: Session, session: TableSession) -> Decimal | None:

@@ -285,6 +285,52 @@ def test_cassa_persone_zero_solo_con_extra(client, db, nuova_sessione, pizza, ca
     assert _cassa(client, s, waiter, amount="10.00", people=0).status_code == 422
 
 
+def test_cassa_soli_extra_ignora_le_persone(client, db, nuova_sessione, pizza, caffe, waiter):
+    """Con soli extra il numero di persone si ignora, anche se supera quelle mancanti."""
+    s = nuova_sessione()
+    caffe_extra = _tavolo_con_extra(client, s, pizza, caffe, waiter)
+    voci = [{"order_item_id": caffe_extra["id"], "quantity": 1}]
+    r = _cassa(client, s, waiter, items=voci, people=9)
+    assert (r.status_code, r.json()["people"]) == (201, 0)
+
+
+def test_cassa_per_piatti_non_supera_il_conto_iniziale(
+    client, db, nuova_sessione, pizza, caffe, waiter
+):
+    """Le quote non registrano piatti: senza questo limite la cassa incasserebbe pizze già
+    coperte dalle quote e gli extra non si potrebbero più pagare."""
+    s = nuova_sessione()
+    pizze = _ordina(client, s, pizza, waiter, 10)
+    for nome in ("A", "B", "C"):
+        assert _paga(client, s, waiter, "ROMANA", nome).status_code == 201  # 75,00
+    caffe_extra = _ordina(client, s, caffe, waiter, 2)
+    oltre = [{"order_item_id": pizze["id"], "quantity": 3}]  # 30,00 > 25,00
+    r = _cassa(client, s, waiter, items=oltre, people=1)
+    assert r.status_code == 409
+    assert "25.00" in r.json()["detail"]
+    # due pizze e i caffè stanno nel residuo: 20,00 + 3,00
+    voci = [
+        {"order_item_id": pizze["id"], "quantity": 2},
+        {"order_item_id": caffe_extra["id"], "quantity": 2},
+    ]
+    assert _cassa(client, s, waiter, items=voci, people=1).status_code == 201
+    c = conti(db, s)
+    assert (c.residuo_iniziale, c.residuo_extra) == (Decimal("5.00"), Decimal("0.00"))
+
+
+def test_own_non_supera_il_conto_iniziale(client, db, nuova_sessione, pizza, caffe, waiter):
+    """Dopo un importo libero alla cassa i piatti restano "liberi": OWN non deve pagarli due
+    volte sul conto iniziale."""
+    s = nuova_sessione()
+    pizze = _ordina(client, s, pizza, waiter, 4)  # 40,00
+    assert _cassa(client, s, waiter, amount="30.00", people=1).status_code == 201
+    _ordina(client, s, caffe, waiter, 2)  # extra: 3,00
+    voci = [{"order_item_id": pizze["id"], "quantity": 2}]  # 20,00 > 10,00
+    r = _paga(client, s, waiter, "OWN", items=voci)
+    assert r.status_code == 409
+    assert "10.00" in r.json()["detail"]
+
+
 # --- vista pubblica e anteprima ------------------------------------------------------------
 
 
