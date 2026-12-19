@@ -41,6 +41,7 @@ export type RestaurantPatch = Schemas['RestaurantPatch']
 export type StaffUser = Schemas['StaffUserOut']
 export type StaffUserIn = Schemas['StaffUserIn']
 export type StaffUserPatch = Schemas['StaffUserPatch']
+export type Stats = Schemas['StatsOut']
 
 /** Errore restituito dall'API (o di rete, con status 0). `message` è già pronto per l'utente. */
 export class ApiError extends Error {
@@ -206,6 +207,14 @@ export const api = {
       /** L'SVG del QR richiede l'header Authorization: un <img src> non lo manda, quindi si
        * scarica come file; per mostrarlo vedi `useQrUrl`. */
       qr: (tableId: number) => authed<Blob>(`/api/tables/${tableId}/qr.svg`, { as: 'blob' }),
+    },
+
+    /** Statistiche del ristorante (solo ADMIN): `from`/`to` sono date AAAA-MM-GG incluse. */
+    stats: {
+      get: (from: string, to: string) =>
+        authed<Stats>(`/api/stats?${new URLSearchParams({ from, to })}`),
+      csv: (from: string, to: string) =>
+        authed<Blob>(`/api/stats/export.csv?${new URLSearchParams({ from, to })}`, { as: 'blob' }),
     },
 
     sessions: {

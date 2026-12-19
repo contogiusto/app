@@ -20,6 +20,7 @@ const PATHS = {
       <circle cx="8" cy="8" r="1.4" />
     </g>
   ),
+  chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
   book: <path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13" />,
 } satisfies Record<string, ReactNode>
 
