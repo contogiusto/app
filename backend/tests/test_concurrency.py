@@ -243,3 +243,40 @@ def test_propri_piatti_e_romana_in_parallelo_mai_piatti_dopo_la_romana(dati_comm
     assert "ROMANA" in modi
     # Il lock mette in fila i pagamenti: nessun OWN viene registrato dopo la prima romana.
     assert "OWN" not in modi[modi.index("ROMANA") :]
+
+
+def test_extra_e_ultima_quota_in_parallelo_mai_extra_non_pagati(dati_committati):
+    # ADR 0005: un extra arriva prima dell'ultima quota (e lei lo paga) o dopo (e trova il
+    # tavolo chiuso). Senza il lock sugli ordini un extra potrebbe restare non pagato a tavolo
+    # chiuso.
+    tavolo_id, sessione_id, riga_id = dati_committati(coperti=2, quantita=1, prezzo="10.00")
+    header = _header_staff(sessione_id)
+    with SessionLocal() as db:
+        piatto_id = db.get(OrderItem, riga_id).menu_item_id
+    primo = _paga(tavolo_id, {"method": "ONLINE", "customer_nickname": "A", "mode": "ROMANA"})
+    assert primo.status_code == 201
+
+    def _colpo(i):
+        if i % 3 == 0:
+            return _paga(
+                tavolo_id, {"method": "ONLINE", "customer_nickname": f"P{i}", "mode": "ROMANA"}
+            )
+        with TestClient(app) as client:
+            return client.post(
+                f"/api/sessions/{sessione_id}/orders",
+                json={"menu_item_id": piatto_id, "quantity": 1},
+                headers=header,
+            )
+
+    risposte = _in_parallelo(9, _colpo)
+
+    assert all(r.status_code in (201, 409) for r in risposte)
+    with SessionLocal() as db:
+        assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
+        voci = db.query(OrderItem).filter(OrderItem.session_id == sessione_id).all()
+        totale = sum((v.unit_price * v.quantity for v in voci), Decimal("0.00"))
+        pagato = sum(
+            (p.amount for p in db.query(Payment).filter(Payment.session_id == sessione_id)),
+            Decimal("0.00"),
+        )
+        assert pagato == totale  # ogni extra accettato è stato pagato

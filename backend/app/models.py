@@ -212,6 +212,9 @@ class OrderItem(Base):
     # Prezzo congelato all'ordine: cambiare il menu non altera i conti già aperti.
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     added_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    # Inserita quando la sessione aveva già un pagamento (ADR 0005): fuori dalla romana, si paga
+    # per voce. Decisa all'inserimento, non cambia più.
+    extra: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     session: Mapped[TableSession] = relationship(back_populates="order_items")
@@ -222,7 +225,8 @@ class Payment(Base):
     __tablename__ = "payment"
     __table_args__ = (
         CheckConstraint("amount > 0", name="payment_amount_positive"),
-        CheckConstraint("people > 0", name="payment_people_positive"),
+        # 0 = pagamento di soli extra (ADR 0005): non conta come persona.
+        CheckConstraint("people >= 0", name="payment_people_not_negative"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
