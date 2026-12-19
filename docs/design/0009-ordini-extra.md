@@ -1,7 +1,7 @@
 # 0009 — Ordini extra dopo il primo pagamento (design)
 
 - **Intent:** [docs/intents/0009-ordini-extra.md](../intents/0009-ordini-extra.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** [0005 — Ordini extra](../adr/0005-ordini-extra.md) (proposta, da accettare con questo design); aggiorna [0003](../adr/0003-modo-di-pagamento-per-pagamento.md) e [0004](../adr/0004-romana-vincolante.md)
 
 Si costruisce sopra l'intent 0008 (PR #40): stessi file del percorso cliente (`screens.tsx`, `CustomerApp.tsx`, `logic.ts`). Il branch parte da `feat/0008-dividi-per-definitivo` o da `main` dopo il merge della #40.
@@ -81,16 +81,16 @@ Si costruisce sopra l'intent 0008 (PR #40): stessi file del percorso cliente (`s
   - Storico del cliente: un pagamento ROMANA mostra ancora "i piatti del tavolo" (anche gli extra); va bene, si lascia.
 
 ## Piano a task
-- [ ] 1. **Migration e modello**: `order_item.extra`, CHECK `people >= 0`; test di `alembic upgrade head` / `downgrade -1` sul DB di prova. — verifica: `uv run alembic upgrade head` e test dei modelli.
-- [ ] 2. **Test backend dei conti (rossi)**: funzione `conti` (iniziale/extra/residui) con OWN, ROMANA, AMOUNT ed extra; i due scenari dell'intent (quota di B invariata a 25,00; D paga 25,00 + 1,50 e il tavolo si chiude). — verifica: falliscono solo i nuovi.
-- [ ] 3. **Ordini**: extra deciso sotto lock, aggiunta dopo i pagamenti, rimozione degli extra non pagati, campi nuovi in `OrderItemOut`/`OrderListOut`; aggiornati i test che si aspettano 409 dopo un pagamento. — verifica: `pytest tests/test_orders*.py` (o dove stanno) verdi.
-- [ ] 4. **Pagamenti**: `conti`, romana sul residuo iniziale, extra nella quota, ultima quota con gli extra (e le loro voci), OWN di soli extra a tavolo vincolato con `people` 0, cassa (voci extra, importo libero ≤ residuo iniziale, `people` 0), `QuoteOut.extras_amount`, `next_share`. — verifica: `uv run pytest` tutto verde, senza toccare i test di 0005/0007/0008.
-- [ ] 5. **Vista pubblica** e schemi: campi nuovi; `export_openapi` e `npm run api:types`. — verifica: `test_openapi_sync` verde, `npm run build` verde.
-- [ ] 6. **Concorrenza**: in `test_concurrency.py` ordine extra contro ultima quota (mai un extra su un tavolo chiuso né un extra non pagato a tavolo chiuso) e due pagamenti dello stesso extra. — verifica: verdi; rossi se si toglie il lock dagli ordini.
-- [ ] 7. **Cameriere** (test prima): sezione Extra, «Aggiungi ordine» dopo un pagamento, ✕ solo sugli extra non pagati, cassa con soli extra senza «persone», messaggio dell'importo libero. — verifica: `npm run test` verde.
-- [ ] 8. **Cliente** (test prima): `logic.ts`; `ItemPicker`; sezione Extra nel `Hub`; extra nella quota (romana e dividi per) con il totale; ultima quota con la nota; «Paga i tuoi extra» dopo la quota; «Restano gli extra»; `MyPayment` che non si sovrascrive. — verifica: `npm run lint && npm run test && npm run build` verdi.
-- [ ] 9. **Documenti**: ADR 0005 accettata, `domain.md`, `CLAUDE.md`; intent a `completato`. — verifica: rilettura.
-- [ ] 10. **Prova nel browser** (cameriere su desktop, cliente su telefono): cameriere aggiunge 2 caffè dopo la prima quota; B paga quota + 1 caffè; l'ultimo vede «Comprende gli extra non pagati» e chiude il tavolo; un extra non pagato si rimuove, uno pagato no. — verifica: screenshot.
+- [x] 1. **Migration e modello**: `order_item.extra`, CHECK `people >= 0`; test di `alembic upgrade head` / `downgrade -1` sul DB di prova. — verifica: `uv run alembic upgrade head` e test dei modelli.
+- [x] 2. **Test backend dei conti (rossi)**: funzione `conti` (iniziale/extra/residui) con OWN, ROMANA, AMOUNT ed extra; i due scenari dell'intent (quota di B invariata a 25,00; D paga 25,00 + 1,50 e il tavolo si chiude). — verifica: falliscono solo i nuovi.
+- [x] 3. **Ordini**: extra deciso sotto lock, aggiunta dopo i pagamenti, rimozione degli extra non pagati, campi nuovi in `OrderItemOut`/`OrderListOut`; aggiornati i test che si aspettano 409 dopo un pagamento. — verifica: `pytest tests/test_orders*.py` (o dove stanno) verdi.
+- [x] 4. **Pagamenti**: `conti`, romana sul residuo iniziale, extra nella quota, ultima quota con gli extra (e le loro voci), OWN di soli extra a tavolo vincolato con `people` 0, cassa (voci extra, importo libero ≤ residuo iniziale, `people` 0), `QuoteOut.extras_amount`, `next_share`. — verifica: `uv run pytest` tutto verde, senza toccare i test di 0005/0007/0008.
+- [x] 5. **Vista pubblica** e schemi: campi nuovi; `export_openapi` e `npm run api:types`. — verifica: `test_openapi_sync` verde, `npm run build` verde.
+- [x] 6. **Concorrenza**: in `test_concurrency.py` ordine extra contro ultima quota (mai un extra su un tavolo chiuso né un extra non pagato a tavolo chiuso) e due pagamenti dello stesso extra. — verifica: verdi; rossi se si toglie il lock dagli ordini.
+- [x] 7. **Cameriere** (test prima): sezione Extra, «Aggiungi ordine» dopo un pagamento, ✕ solo sugli extra non pagati, cassa con soli extra senza «persone», messaggio dell'importo libero. — verifica: `npm run test` verde.
+- [x] 8. **Cliente** (test prima): `logic.ts`; `ItemPicker`; sezione Extra nel `Hub`; extra nella quota (romana e dividi per) con il totale; ultima quota con la nota; «Paga i tuoi extra» dopo la quota; «Restano gli extra»; `MyPayment` che non si sovrascrive. — verifica: `npm run lint && npm run test && npm run build` verdi.
+- [x] 9. **Documenti**: ADR 0005 accettata, `domain.md`, `CLAUDE.md`; intent a `completato`. — verifica: rilettura.
+- [x] 10. **Prova nel browser** (cameriere su desktop, cliente su telefono): cameriere aggiunge 2 caffè dopo la prima quota; B paga quota + 1 caffè; l'ultimo vede «Comprende gli extra non pagati» e chiude il tavolo; un extra non pagato si rimuove, uno pagato no. — verifica: screenshot. (Fatta il 2026-12-20 sul percorso completo; la rimozione degli extra è coperta dai test di `test_orders.py` e `WaiterApp.test.tsx`, non provata a mano.)
 
 ## Test e verifica
 - Criteri A e B: test backend dei passi 2-6 (scenari dell'intent, regole per tipo di pagamento, anteprima, cassa, concorrenza) e test esistenti invariati.

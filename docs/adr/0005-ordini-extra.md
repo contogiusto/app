@@ -1,6 +1,6 @@
 # ADR 0005 — Ordini extra dopo il primo pagamento
 
-**Stato:** proposta (2026-12-19), con il design [0009](../design/0009-ordini-extra.md). Aggiorna l'[ADR 0003](0003-modo-di-pagamento-per-pagamento.md) e l'[ADR 0004](0004-romana-vincolante.md).
+**Stato:** accettata (2026-12-20), con il design [0009](../design/0009-ordini-extra.md). Aggiorna l'[ADR 0003](0003-modo-di-pagamento-per-pagamento.md) e l'[ADR 0004](0004-romana-vincolante.md).
 
 ## Contesto
 Dal primo pagamento il conto era congelato: nessun ordine nuovo (409), perché un ordine in più avrebbe cambiato le quote alla romana già pagate. Al tavolo però si ordina anche dopo aver pagato (caffè, amari, dolci) e il cameriere non aveva modo di metterlo sul conto.
