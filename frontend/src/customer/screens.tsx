@@ -266,6 +266,8 @@ export function Hub({
   const ordered = initialItems(session.items)
   const extras = extraItems(session.items)
   const dishes = ordered.reduce((sum, item) => sum + item.quantity, 0)
+  // Chi ha pagato una quota: i pagamenti di soli extra (0 persone) hanno la loro sezione.
+  const payers = session.payments.filter((payment) => payment.people > 0)
   const payExtras = extrasLeft > 0 && onPayExtras && (
     <button type="button" className="btn btn--ghost btn--block" onClick={onPayExtras}>
       <Icon name="receipt" size={18} /> Paga i tuoi extra
@@ -307,9 +309,9 @@ export function Hub({
               {left === 1 ? 'Manca 1 persona' : `Mancano ${left} persone`}
             </span>
           </div>
-          {session.payments.length > 0 && (
+          {payers.length > 0 && (
             <ul style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap', listStyle: 'none', padding: 0, marginBottom: 0 }}>
-              {session.payments.map((payment, index) => (
+              {payers.map((payment, index) => (
                 <li
                   key={`${payment.customer_nickname}-${index}`}
                   style={{

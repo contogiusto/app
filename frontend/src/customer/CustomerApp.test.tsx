@@ -708,6 +708,19 @@ describe('extra dopo il primo pagamento (0009)', () => {
     expect((await screen.findByText(/Hai pagato/)).closest('p')).toHaveTextContent(/Hai pagato 10,00/)
   })
 
+  it('chi paga anche gli extra compare una volta sola tra chi ha pagato', async () => {
+    const user = userEvent.setup()
+    const mia = { ...pagata, customer_nickname: 'Anna Russo' }
+    const extraMiei = { ...mia, amount: '1.50', people: 0 }
+    mocks.view.mockResolvedValue(
+      view(conExtra({ payments: [pagata, mia, extraMiei], people_paid: 2, people_left: 2 })),
+    )
+    renderAt()
+    await enterAs(user)
+    expect(await screen.findByText(/Extra pagati/)).toBeInTheDocument()
+    expect(screen.getAllByText('Anna', { exact: true })).toHaveLength(1)
+  })
+
   it('conto iniziale pagato: restano gli extra, si pagano per piatto', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(
