@@ -568,8 +568,8 @@ export interface paths {
         };
         /**
          * Anteprima
-         * @description Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il
-         *     server, il frontend non rifà i conti.
+         * @description Quanto pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`) per `shares` quote:
+         *     lo calcola il server, il frontend non rifà i conti.
          */
         get: operations["anteprima_api_public_tables__table_id__quote_get"];
         put?: never;
@@ -1147,6 +1147,8 @@ export interface components {
             items?: components["schemas"]["PaymentItemIn"][] | null;
             method: components["schemas"]["PaymentMethod"];
             mode?: components["schemas"]["PaymentMode"] | null;
+            /** Shares */
+            shares?: number | null;
             /** Split Count */
             split_count?: number | null;
         };
@@ -1264,6 +1266,8 @@ export interface components {
             people_paid: number;
             /** Remaining */
             remaining: string;
+            /** Romana Locked */
+            romana_locked: boolean;
             status: components["schemas"]["SessionStatus"];
             /** Total */
             total: string;
@@ -1286,6 +1290,8 @@ export interface components {
             parts: number;
             /** People Left */
             people_left: number;
+            /** Shares */
+            shares: number;
         };
         /** RestaurantIn */
         RestaurantIn: {
@@ -2643,6 +2649,7 @@ export interface operations {
             query: {
                 mode: components["schemas"]["PaymentMode"];
                 parts?: number | null;
+                shares?: number | null;
             };
             header?: {
                 "x-table-token"?: string | null;

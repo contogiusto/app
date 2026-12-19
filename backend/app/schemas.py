@@ -164,6 +164,9 @@ class PaymentIn(BaseModel):
     # Solo per SPLIT (dividi per X): in quante parti si divide il conto.
     # Nessun limite qui: i messaggi chiari (minimo, massimo, già pagati) li dà il server.
     split_count: int | None = None
+    # Solo per ROMANA e SPLIT: quante quote paga questa persona (default 1; contano come persone).
+    # Anche qui i limiti (da 1 alle persone mancanti) li controlla il server, con messaggi chiari.
+    shares: int | None = None
     # Solo per OWN: le voci (e quantità) che questa persona paga.
     items: list[PaymentItemIn] | None = None
     # La cifra che il cliente ha visto: se nel frattempo è cambiata il server risponde 409.
@@ -180,9 +183,11 @@ class CashierPaymentIn(BaseModel):
 
 
 class QuoteOut(BaseModel):
+    # Importo per tutte le `shares` quote richieste.
     amount: Decimal
     parts: int
     people_left: int
+    shares: int
 
 
 class PaymentOut(BaseModel):
@@ -371,6 +376,8 @@ class PublicSessionOut(BaseModel):
     parts: int
     people_paid: int
     people_left: int
+    # Qualcuno ha già pagato alla romana: da qui in poi si paga solo alla romana (ADR 0004).
+    romana_locked: bool
     items: list[PublicOrderItemOut]
     payments: list[PublicPaymentOut]
 

@@ -794,6 +794,17 @@
               }
             ]
           },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
           "split_count": {
             "anyOf": [
               {
@@ -1097,6 +1108,10 @@
             "title": "Remaining",
             "type": "string"
           },
+          "romana_locked": {
+            "title": "Romana Locked",
+            "type": "boolean"
+          },
           "status": {
             "$ref": "#/components/schemas/SessionStatus"
           },
@@ -1117,6 +1132,7 @@
           "parts",
           "people_paid",
           "people_left",
+          "romana_locked",
           "items",
           "payments"
         ],
@@ -1176,12 +1192,17 @@
           "people_left": {
             "title": "People Left",
             "type": "integer"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "integer"
           }
         },
         "required": [
           "amount",
           "parts",
-          "people_left"
+          "people_left",
+          "shares"
         ],
         "title": "QuoteOut",
         "type": "object"
@@ -3402,7 +3423,7 @@
     },
     "/api/public/tables/{table_id}/quote": {
       "get": {
-        "description": "Quota che pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`): la calcola il\nserver, il frontend non rifà i conti.",
+        "description": "Quanto pagherebbe ora chi sceglie `mode` (ROMANA o SPLIT con `parts`) per `shares` quote:\nlo calcola il server, il frontend non rifà i conti.",
         "operationId": "anteprima_api_public_tables__table_id__quote_get",
         "parameters": [
           {
@@ -3436,6 +3457,22 @@
                 }
               ],
               "title": "Parts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shares",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shares"
             }
           },
           {

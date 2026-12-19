@@ -221,3 +221,25 @@ def test_cassa_e_clienti_in_parallelo_non_superano_il_residuo(dati_committati):
         assert pagato == Decimal("10.00")
         assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
     assert all(r.status_code in (201, 409) for r in risposte)
+
+
+def test_propri_piatti_e_romana_in_parallelo_mai_piatti_dopo_la_romana(dati_committati):
+    tavolo_id, sessione_id, riga_id = dati_committati(coperti=6, quantita=6, prezzo="10.00")
+
+    def _colpo(i):
+        corpo = {"method": "ONLINE", "customer_nickname": f"P{i}"}
+        if i % 2:
+            corpo |= {"mode": "ROMANA"}
+        else:
+            corpo |= {"mode": "OWN", "items": [{"order_item_id": riga_id, "quantity": 1}]}
+        return _paga(tavolo_id, corpo)
+
+    risposte = _in_parallelo(6, _colpo)
+
+    assert all(r.status_code in (201, 409) for r in risposte)
+    with SessionLocal() as db:
+        pagamenti = db.query(Payment).filter(Payment.session_id == sessione_id)
+        modi = [p.mode for p in pagamenti.order_by(Payment.id)]
+    assert "ROMANA" in modi
+    # Il lock mette in fila i pagamenti: nessun OWN viene registrato dopo la prima romana.
+    assert "OWN" not in modi[modi.index("ROMANA") :]
