@@ -504,3 +504,81 @@ def test_csv_mette_tra_virgolette_i_testi_con_separatori(db):
     testo = stats.csv_statistiche(calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)), "x")
 
     assert '"Pasta; ""speciale""";Primi;1;5,00' in testo
+
+
+# --- API ----------------------------------------------------------------------------------------
+
+PERIODO = {"from": "2026-03-01", "to": "2026-03-31"}
+
+
+def test_api_solo_admin(client, auth_header, make_user):
+    from app.models import UserRole
+
+    assert client.get("/api/stats", params=PERIODO).status_code == 401
+    waiter = auth_header(UserRole.WAITER)
+    assert client.get("/api/stats", params=PERIODO, headers=waiter).status_code == 403
+    assert client.get("/api/stats/export.csv", params=PERIODO, headers=waiter).status_code == 403
+    capo = auth_header(UserRole.SUPERADMIN)
+    assert client.get("/api/stats", params=PERIODO, headers=capo).status_code == 403
+    assert client.get("/api/stats/export.csv", params=PERIODO, headers=capo).status_code == 403
+
+
+def test_api_password_provvisoria_403(client, db, make_user):
+    from app.models import UserRole
+    from app.security import create_access_token
+
+    admin = make_user("nuovo-admin", UserRole.ADMIN)
+    admin.must_change_password = True
+    db.flush()
+    h = {"Authorization": f"Bearer {create_access_token(admin)}"}
+    assert client.get("/api/stats", params=PERIODO, headers=h).status_code == 403
+
+
+def test_api_restituisce_le_statistiche(client, auth_header):
+    from app.models import UserRole
+
+    r = client.get("/api/stats", params=PERIODO, headers=auth_header(UserRole.ADMIN))
+
+    assert r.status_code == 200
+    corpo = r.json()
+    assert corpo["period"] == {
+        "from_date": "2026-03-01",
+        "to_date": "2026-03-31",
+        "revenue": "0",
+        "payments": 0,
+        "pending_cash": "0",
+        "pending_cash_payments": 0,
+    }
+    assert len(corpo["daily"]) == 31
+    assert corpo["previous_period"]["from_date"] == "2026-01-29"
+    assert corpo["customers"]["sufficient"] is False
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"from": "2026-03-10", "to": "2026-03-09"},
+        {"from": "2025-01-01", "to": "2026-01-02"},
+        {"from": "ieri", "to": "2026-01-02"},
+        {"from": "2026-03-10"},
+    ],
+)
+def test_api_periodo_non_valido_422(client, auth_header, params):
+    from app.models import UserRole
+
+    r = client.get("/api/stats", params=params, headers=auth_header(UserRole.ADMIN))
+    assert r.status_code == 422
+
+
+def test_api_csv_scaricabile(client, auth_header):
+    from app.models import UserRole
+
+    r = client.get("/api/stats/export.csv", params=PERIODO, headers=auth_header(UserRole.ADMIN))
+
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "text/csv; charset=utf-8"
+    assert r.headers["content-disposition"] == (
+        'attachment; filename="statistiche-ristorante-di-test-2026-03-01-2026-03-31.csv"'
+    )
+    assert r.content.startswith("\ufeff".encode())
+    assert "Statistiche;ristorante-di-test;01/03/2026;31/03/2026" in r.text

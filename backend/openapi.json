@@ -1474,6 +1474,421 @@
         "title": "StaffUserPatch",
         "type": "object"
       },
+      "StatsCityOut": {
+        "properties": {
+          "customers": {
+            "title": "Customers",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "customers"
+        ],
+        "title": "StatsCityOut",
+        "type": "object"
+      },
+      "StatsCustomersOut": {
+        "description": "Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano\nsolo i conteggi da account e da ospite.",
+        "properties": {
+          "account_payments": {
+            "title": "Account Payments",
+            "type": "integer"
+          },
+          "account_revenue": {
+            "title": "Account Revenue",
+            "type": "string"
+          },
+          "avg_spend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Spend"
+          },
+          "avg_visits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Visits"
+          },
+          "cities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StatsCityOut"
+            },
+            "title": "Cities",
+            "type": "array"
+          },
+          "customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customers"
+          },
+          "guest_payments": {
+            "title": "Guest Payments",
+            "type": "integer"
+          },
+          "guest_revenue": {
+            "title": "Guest Revenue",
+            "type": "string"
+          },
+          "new_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Customers"
+          },
+          "returning_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returning Customers"
+          },
+          "sufficient": {
+            "title": "Sufficient",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sufficient",
+          "account_payments",
+          "account_revenue",
+          "guest_payments",
+          "guest_revenue"
+        ],
+        "title": "StatsCustomersOut",
+        "type": "object"
+      },
+      "StatsDayOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "previous_revenue": {
+            "title": "Previous Revenue",
+            "type": "string"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "revenue",
+          "payments",
+          "previous_revenue"
+        ],
+        "title": "StatsDayOut",
+        "type": "object"
+      },
+      "StatsHourOut": {
+        "properties": {
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hour",
+          "revenue",
+          "payments"
+        ],
+        "title": "StatsHourOut",
+        "type": "object"
+      },
+      "StatsItemOut": {
+        "description": "Piatto o categoria: quantità e valore ordinato (quantità × prezzo all'ordine).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "value"
+        ],
+        "title": "StatsItemOut",
+        "type": "object"
+      },
+      "StatsMethodOut": {
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "revenue",
+          "payments"
+        ],
+        "title": "StatsMethodOut",
+        "type": "object"
+      },
+      "StatsModeOut": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/PaymentMode"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "revenue",
+          "payments"
+        ],
+        "title": "StatsModeOut",
+        "type": "object"
+      },
+      "StatsOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/StatsItemOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "customers": {
+            "$ref": "#/components/schemas/StatsCustomersOut"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/StatsDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/StatsItemOut"
+            },
+            "title": "Dishes",
+            "type": "array"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/StatsHourOut"
+            },
+            "title": "Hourly",
+            "type": "array"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/StatsMethodOut"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/StatsModeOut"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
+          "month_to_date": {
+            "$ref": "#/components/schemas/StatsPeriodOut"
+          },
+          "period": {
+            "$ref": "#/components/schemas/StatsPeriodOut"
+          },
+          "previous_period": {
+            "$ref": "#/components/schemas/StatsPeriodOut"
+          },
+          "tables": {
+            "$ref": "#/components/schemas/StatsTablesOut"
+          },
+          "today": {
+            "$ref": "#/components/schemas/StatsPeriodOut"
+          }
+        },
+        "required": [
+          "period",
+          "previous_period",
+          "today",
+          "month_to_date",
+          "daily",
+          "hourly",
+          "tables",
+          "dishes",
+          "categories",
+          "modes",
+          "methods",
+          "customers"
+        ],
+        "title": "StatsOut",
+        "type": "object"
+      },
+      "StatsPeriodOut": {
+        "description": "Incassato (pagamenti COMPLETED) e contanti da confermare di un intervallo di giorni.",
+        "properties": {
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "pending_cash": {
+            "title": "Pending Cash",
+            "type": "string"
+          },
+          "pending_cash_payments": {
+            "title": "Pending Cash Payments",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_date",
+          "to_date",
+          "revenue",
+          "payments",
+          "pending_cash",
+          "pending_cash_payments"
+        ],
+        "title": "StatsPeriodOut",
+        "type": "object"
+      },
+      "StatsTablesOut": {
+        "description": "Tavoli chiusi nel periodo; le medie usano l'incassato di quei tavoli (assenti se zero).",
+        "properties": {
+          "avg_per_coperto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Per Coperto"
+          },
+          "avg_per_table": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Per Table"
+          },
+          "coperti": {
+            "title": "Coperti",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "string"
+          },
+          "served": {
+            "title": "Served",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "served",
+          "coperti",
+          "revenue",
+          "avg_per_table",
+          "avg_per_coperto"
+        ],
+        "title": "StatsTablesOut",
+        "type": "object"
+      },
       "TableIn": {
         "properties": {
           "number": {
@@ -4056,6 +4471,126 @@
         "summary": "Crea Pagamento",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "leggi_statistiche_api_stats_get",
+        "parameters": [
+          {
+            "description": "Primo giorno (incluso), AAAA-MM-GG",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "Primo giorno (incluso), AAAA-MM-GG",
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Ultimo giorno (incluso), AAAA-MM-GG",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Ultimo giorno (incluso), AAAA-MM-GG",
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leggi Statistiche",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/stats/export.csv": {
+      "get": {
+        "operationId": "esporta_statistiche_api_stats_export_csv_get",
+        "parameters": [
+          {
+            "description": "Primo giorno (incluso), AAAA-MM-GG",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "Primo giorno (incluso), AAAA-MM-GG",
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Ultimo giorno (incluso), AAAA-MM-GG",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Ultimo giorno (incluso), AAAA-MM-GG",
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "CSV per foglio di calcolo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Esporta Statistiche",
+        "tags": [
+          "stats"
         ]
       }
     },
