@@ -1,7 +1,7 @@
 # 0008 — «Dividi per» definitivo, con tetto ai coperti e avviso più chiaro (design)
 
 - **Intent:** [docs/intents/0008-dividi-per-definitivo.md](../intents/0008-dividi-per-definitivo.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** nessuno nuovo (resta valido l'[ADR 0004](../adr/0004-romana-vincolante.md); il tetto è una regola di validazione, non una decisione architetturale)
 
 ## Contesto
@@ -39,12 +39,12 @@
 - **Rischi:** tavoli aperti al momento del deploy con `parts` > coperti (coperti dalla regola 2 del server); client vecchi aperti che chiedono X > coperti ricevono il 422 col messaggio, mostrato da `ErrorNote` nella schermata del dividi per.
 
 ## Piano a task
-- [ ] 1. **Test backend (rossi)**: in `test_payments.py` X = coperti accettato, X = coperti + 1 → 422 col messaggio nuovo (aggiorna `test_dividi_per_x_non_valido`), sessione con `parts` > coperti già impostato accetta `split_count == parts`; in `test_public.py` anteprima con X > coperti → 422 e `test_quote_romana_e_split` portato a un X valido (2 coperti → X = 2, o sessione da 4 coperti). — verifica: `uv run pytest` fallisce solo sui test nuovi.
-- [ ] 2. **Server**: `_parti_per_split` con la sessione, tetto ai coperti, eccezione per `parts` già in vigore, via `MAX_PARTI`. — verifica: `uv run pytest`, `ruff check`, `ruff format --check` verdi; `test_openapi_sync` verde senza rigenerare.
-- [ ] 3. **Test frontend (rossi)**: `logic.test.ts` per `canSplit`; in `CustomerApp.test.tsx` testo nuovo dell'avviso («Scelta definitiva», «X parti» che cambia con lo stepper), stepper delle parti con «+» disabilitato ai coperti, «Dividi per» assente se `people_paid + 1 > coperti`; aggiorna i test che cercano il titolo vecchio. — verifica: `npm run test` fallisce solo sui nuovi.
-- [ ] 4. **Frontend**: `RomanaWarning`, `SplitSelect`, `CustomerApp`, `QuotaAction` come sopra. — verifica: `npm run lint && npm run test && npm run build` verdi.
-- [ ] 5. **Documenti**: `docs/domain.md` e `CLAUDE.md` passano da «persone_pagate < X ≤ 100» a «persone_pagate < X ≤ coperti»; intent 0008 a `completato` con le caselle spuntate. — verifica: rilettura.
-- [ ] 6. **Prova nel browser** (telefono, 375 px): tavolo da 4 coperti, avviso della quota, avviso del dividi per con X che cambia, «+» fermo a 4, pagamento con X = 4. — verifica: screenshot.
+- [x] 1. **Test backend (rossi)**: in `test_payments.py` X = coperti accettato, X = coperti + 1 → 422 col messaggio nuovo (aggiorna `test_dividi_per_x_non_valido`), sessione con `parts` > coperti già impostato accetta `split_count == parts`; in `test_public.py` anteprima con X > coperti → 422 e `test_quote_romana_e_split` portato a un X valido (2 coperti → X = 2, o sessione da 4 coperti). — verifica: `uv run pytest` fallisce solo sui test nuovi.
+- [x] 2. **Server**: `_parti_per_split` con la sessione, tetto ai coperti, eccezione per `parts` già in vigore, via `MAX_PARTI`. — verifica: `uv run pytest`, `ruff check`, `ruff format --check` verdi; `test_openapi_sync` verde senza rigenerare.
+- [x] 3. **Test frontend (rossi)**: `logic.test.ts` per `canSplit`; in `CustomerApp.test.tsx` testo nuovo dell'avviso («Scelta definitiva», «X parti» che cambia con lo stepper), stepper delle parti con «+» disabilitato ai coperti, «Dividi per» assente se `people_paid + 1 > coperti`; aggiorna i test che cercano il titolo vecchio. — verifica: `npm run test` fallisce solo sui nuovi.
+- [x] 4. **Frontend**: `RomanaWarning`, `SplitSelect`, `CustomerApp`, `QuotaAction` come sopra. — verifica: `npm run lint && npm run test && npm run build` verdi.
+- [x] 5. **Documenti**: `docs/domain.md` e `CLAUDE.md` passano da «persone_pagate < X ≤ 100» a «persone_pagate < X ≤ coperti»; intent 0008 a `completato` con le caselle spuntate. — verifica: rilettura.
+- [x] 6. **Prova nel browser** (telefono, 375 px): tavolo da 4 coperti, avviso della quota, avviso del dividi per con X che cambia, «+» fermo a 4, pagamento con X = 4. — verifica: screenshot.
 
 ## Test e verifica
 - Criteri A: test backend dei passi 1-2 (pagamento e anteprima, X = coperti, X = coperti + 1, eccezione per le parti già in vigore, regole vecchie invariate).
