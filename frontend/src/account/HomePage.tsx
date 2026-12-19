@@ -7,6 +7,7 @@ import { useAccount } from './account'
 import './account.css'
 import { ErrorNote, GENERIC_ERROR, InfoNote } from './parts'
 import { safeRedirect } from './redirect'
+import { PasswordInput } from '../ui/PasswordInput'
 
 type Mode = 'login' | 'register'
 
@@ -108,6 +109,7 @@ function Field({
   id,
   label,
   hint,
+  type,
   ...input
 }: { id: string; label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -115,12 +117,11 @@ function Field({
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      <input
-        id={id}
-        className="field"
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        {...input}
-      />
+      {type === 'password' ? (
+        <PasswordInput id={id} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      ) : (
+        <input id={id} type={type} className="field" aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      )}
       {hint && (
         <div id={`${id}-hint`} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 5 }}>
           {hint}

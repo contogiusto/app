@@ -5,6 +5,7 @@ import { Modal } from '../admin/Modal'
 import { ApiError, api, type CustomerUpdate } from '../api/client'
 import { useAccount } from './account'
 import { ErrorNote, GENERIC_ERROR, InfoNote } from './parts'
+import { PasswordInput } from '../ui/PasswordInput'
 
 export const ACCOUNT_DELETED_NOTICE = 'Il tuo account è stato eliminato.'
 
@@ -217,9 +218,8 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
         <label className="field-label" htmlFor="delete-password">
           Password
         </label>
-        <input
+        <PasswordInput
           id="delete-password"
-          type="password"
           className="field"
           autoComplete="current-password"
           value={password}
@@ -296,19 +296,19 @@ function PasswordForm() {
           <label className="field-label" htmlFor="pw-current">
             Password attuale
           </label>
-          <input id="pw-current" className="field" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordInput id="pw-current" className="field" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         </div>
         <div>
           <label className="field-label" htmlFor="pw-new">
             Nuova password
           </label>
-          <input id="pw-new" className="field" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput id="pw-new" className="field" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         </div>
         <div>
           <label className="field-label" htmlFor="pw-repeat">
             Ripeti la nuova password
           </label>
-          <input id="pw-repeat" className="field" type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+          <PasswordInput id="pw-repeat" className="field" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}

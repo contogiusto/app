@@ -6,6 +6,7 @@ import { Logo } from '../ui/Logo'
 import './account.css'
 import { ErrorNote, GENERIC_ERROR } from './parts'
 import { PASSWORD_RESET_DONE_NOTICE, tokenFromHash } from './resetToken'
+import { PasswordInput } from '../ui/PasswordInput'
 
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
@@ -74,10 +75,9 @@ export default function ResetPasswordPage() {
                 <label className="field-label" htmlFor="reset-password">
                   Nuova password
                 </label>
-                <input
+                <PasswordInput
                   id="reset-password"
                   className="field"
-                  type="password"
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -90,10 +90,9 @@ export default function ResetPasswordPage() {
                 <label className="field-label" htmlFor="reset-repeat">
                   Ripeti la password
                 </label>
-                <input
+                <PasswordInput
                   id="reset-repeat"
                   className="field"
-                  type="password"
                   autoComplete="new-password"
                   value={repeat}
                   onChange={(e) => setRepeat(e.target.value)}

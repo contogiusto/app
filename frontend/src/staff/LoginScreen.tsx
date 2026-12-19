@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { Logo } from '../ui/Logo'
 import { Screen } from '../ui/layout'
 import { CHANGE_PASSWORD_PATH, homeFor, useAuth } from './auth'
+import { PasswordInput } from '../ui/PasswordInput'
 
 /** Il ritorno alla pagina richiesta vale solo se il ruolo può entrarci (e resta nel suo ristorante). */
 function allowed(path: unknown, role: UserRole, restaurant?: string | null): path is string {
@@ -115,9 +116,8 @@ export default function LoginScreen() {
               <label className="field-label" htmlFor="password">
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
                 className="field"
                 autoComplete="current-password"
                 required

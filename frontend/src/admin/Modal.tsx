@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 type Props = {
   title: string
@@ -54,7 +55,9 @@ export function Modal({ title, onClose, children, role = 'dialog' }: Props) {
     }
   }, [])
 
-  return (
+  // Montata nel body: un antenato animato con transform (es. `.enter`) farebbe da riferimento al
+  // `position: fixed`, e lo sfondo coprirebbe solo il contenuto della pagina invece dello schermo.
+  return createPortal(
     <div className="modal-backdrop">
       <div
         ref={ref}
@@ -68,6 +71,7 @@ export function Modal({ title, onClose, children, role = 'dialog' }: Props) {
         </h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

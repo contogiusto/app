@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { Logo } from '../ui/Logo'
 import { Screen } from '../ui/layout'
 import { homeFor, useAuth } from './auth'
+import { PasswordInput } from '../ui/PasswordInput'
 
 const MIN_LENGTH = 12
 
@@ -66,9 +67,8 @@ export default function ChangePasswordScreen() {
               <label className="field-label" htmlFor="current-password">
                 Password attuale
               </label>
-              <input
+              <PasswordInput
                 id="current-password"
-                type="password"
                 className="field"
                 autoComplete="current-password"
                 value={current}
@@ -79,9 +79,8 @@ export default function ChangePasswordScreen() {
               <label className="field-label" htmlFor="new-password">
                 Nuova password
               </label>
-              <input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 className="field"
                 autoComplete="new-password"
                 aria-describedby="new-password-hint"
@@ -96,9 +95,8 @@ export default function ChangePasswordScreen() {
               <label className="field-label" htmlFor="repeat-password">
                 Ripeti la nuova password
               </label>
-              <input
+              <PasswordInput
                 id="repeat-password"
-                type="password"
                 className="field"
                 autoComplete="new-password"
                 value={repeat}
