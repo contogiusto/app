@@ -30,7 +30,14 @@
   }
 }
 
+.admin-nav {
+  display: flex;
+  gap: 6px;
+}
 .admin-nav a {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: 10px;
   font-size: 14px;
