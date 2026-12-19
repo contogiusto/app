@@ -536,13 +536,14 @@ class StatsCityOut(BaseModel):
 
 class StatsCustomersOut(BaseModel):
     """Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano
-    solo i conteggi da account e da ospite."""
+    solo i conteggi dei pagamenti da account e da ospite, senza importi."""
 
     sufficient: bool
     account_payments: int
-    account_revenue: Decimal
     guest_payments: int
-    guest_revenue: Decimal
+    # Importi, numeri e città solo con `sufficient`; nuovi e di ritorno solo se entrambi ≥ K.
+    account_revenue: Decimal | None = None
+    guest_revenue: Decimal | None = None
     customers: int | None = None
     new_customers: int | None = None
     returning_customers: int | None = None

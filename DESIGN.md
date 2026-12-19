@@ -13,7 +13,7 @@ Neutri gesso (tinta ~100°), testo inchiostro 170°, accento verde bottiglia 165
 | Sfondo / superficie | `--bg`, `--surface`, `--surface-2` | app / card e schermate / righe in rilievo |
 | Testo | `--text`, `--text-2`, `--text-3` | primario / secondario / suggerimenti (≥ 4.5:1) |
 | Bordi, velature | `--border`, `--border-strong`, `--wash-1/2`, `--scrim` | divisori e campi / hover / sfondo dei modali |
-| Accento | `--accent`, `--accent-deep`, `--accent-tint`, `--on-accent` | azione primaria, selezione, focus, link |
+| Accento | `--accent`, `--accent-deep`, `--accent-tint`, `--on-accent`, `--on-accent-soft` | azione primaria, selezione, focus, link; `--on-accent-soft` è il testo secondario sull'accento pieno |
 | Successo | `--ok`, `--ok-deep`, `--ok-tint`, `--ok-border` | pagato, online |
 | Attesa | `--warn`, `--warn-deep`, `--warn-tint` | alla cassa, da confermare |
 | Errore | `--danger`, `--danger-deep`, `--danger-tint` | errori, azioni distruttive |

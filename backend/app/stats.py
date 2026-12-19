@@ -258,13 +258,9 @@ def _clienti(db: Session, restaurant_id: int, dal: date, al: date) -> StatsCusto
     per_tipo = {da_account: (Decimal(t), n) for da_account, t, n in conteggi}
     account_rev, account_n = per_tipo.get(True, (ZERO, 0))
     guest_rev, guest_n = per_tipo.get(False, (ZERO, 0))
-    base = StatsCustomersOut(
-        sufficient=False,
-        account_payments=account_n,
-        account_revenue=account_rev,
-        guest_payments=guest_n,
-        guest_revenue=guest_rev,
-    )
+    # Sotto la soglia solo i conteggi: gli importi da account (o, per differenza dal totale,
+    # quelli da ospite) darebbero la spesa di pochi clienti riconoscibili.
+    base = StatsCustomersOut(sufficient=False, account_payments=account_n, guest_payments=guest_n)
 
     # Per cliente: visite (sessioni) e spesa nel periodo. Gli id restano qui dentro.
     per_cliente = db.execute(
@@ -279,48 +275,49 @@ def _clienti(db: Session, restaurant_id: int, dal: date, al: date) -> StatsCusto
         .where(Payment.customer_id.is_not(None))
         .group_by(Payment.customer_id)
     ).all()
-    if len(per_cliente) < K_ANONIMATO:
+    n = len(per_cliente)
+    if n < K_ANONIMATO:
         return base
 
     ids = [cid for cid, _, _ in per_cliente]
+    # Clienti del periodo già venuti prima: stessi filtri (ristorante, completati), da sempre.
+    giorno_zero = date.min
     venuti_prima = set(
         db.scalars(
-            select(Payment.customer_id)
+            _completati(restaurant_id, giorno_zero, dal - timedelta(days=1), Payment.customer_id)
+            .where(Payment.customer_id.in_(ids))
             .distinct()
-            .select_from(Payment)
-            .join(TableSession)
-            .join(RestaurantTable, TableSession.table_id == RestaurantTable.id)
-            .where(
-                RestaurantTable.restaurant_id == restaurant_id,
-                Payment.status == PaymentStatus.COMPLETED,
-                Payment.customer_id.in_(ids),
-                _giorno(Payment.created_at) < dal,
-            )
         )
     )
+    di_ritorno = len(venuti_prima)
+    nuovi = n - di_ritorno
+    # Se uno dei due gruppi è piccolo non si mostra nessuno dei due (l'altro è il complemento).
+    gruppi_ok = min(nuovi, di_ritorno) >= K_ANONIMATO
+
     citta_norm = func.nullif(func.lower(func.trim(Customer.city)), "")
     per_citta = db.execute(
         select(citta_norm, func.count()).where(Customer.id.in_(ids)).group_by(citta_norm)
     ).all()
     citta, altre = [], 0
-    for nome, n in per_citta:
-        if nome is not None and n >= K_ANONIMATO:
-            citta.append(StatsCityOut(name=_nome_citta(nome), customers=n))
+    for nome, quanti in per_citta:
+        if nome is not None and quanti >= K_ANONIMATO:
+            citta.append(StatsCityOut(name=_nome_citta(nome), customers=quanti))
         else:
-            altre += n
+            altre += quanti
     citta.sort(key=lambda c: (-c.customers, c.name))
-    if altre:
+    if altre >= K_ANONIMATO:
         citta.append(StatsCityOut(name=ALTRE_CITTA, customers=altre))
 
-    n = len(per_cliente)
     visite = sum(v for _, v, _ in per_cliente)
     spesa = sum((Decimal(s) for _, _, s in per_cliente), ZERO)
     return base.model_copy(
         update={
             "sufficient": True,
+            "account_revenue": account_rev,
+            "guest_revenue": guest_rev,
             "customers": n,
-            "new_customers": n - len(venuti_prima),
-            "returning_customers": len(venuti_prima),
+            "new_customers": nuovi if gruppi_ok else None,
+            "returning_customers": di_ritorno if gruppi_ok else None,
             "avg_visits": _media(Decimal(visite), n, Decimal("0.1")),
             "avg_spend": _media(spesa, n),
             "cities": citta,
@@ -356,11 +353,12 @@ def statistiche(db: Session, restaurant_id: int, dal: date, al: date, oggi: date
 
 # --- CSV ----------------------------------------------------------------------------------------
 
+# Stesse etichette del frontend (`src/lib/paymentMode.ts`).
 _NOMI_MODI = {
     PaymentMode.ROMANA: "Alla romana",
-    PaymentMode.SPLIT: "Diviso per un numero",
+    PaymentMode.SPLIT: "Diviso per parti",
     PaymentMode.OWN: "Propri piatti",
-    PaymentMode.AMOUNT: "Importo alla cassa",
+    PaymentMode.AMOUNT: "Importo",
 }
 _NOMI_METODI = {PaymentMethod.ONLINE: "Online", PaymentMethod.CASH: "Contanti"}
 
@@ -444,8 +442,13 @@ def csv_statistiche(s: StatsOut, slug: str) -> str:
     if c.sufficient:
         righe_clienti += [
             ["Clienti registrati", str(c.customers), ""],
-            ["Nuovi", str(c.new_customers), ""],
-            ["Di ritorno", str(c.returning_customers), ""],
+        ]
+        if c.new_customers is not None:
+            righe_clienti += [
+                ["Nuovi", str(c.new_customers), ""],
+                ["Di ritorno", str(c.returning_customers), ""],
+            ]
+        righe_clienti += [
             ["Visite medie per cliente", f"{c.avg_visits}".replace(".", ","), ""],
             ["Spesa media per cliente", "", _euro(c.avg_spend)],
         ] + [[f"Città: {_testo(g.name)}", str(g.customers), ""] for g in c.cities]

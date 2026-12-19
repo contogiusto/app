@@ -1,4 +1,4 @@
-import type { MenuItemOut, PaymentMode } from '../api/client'
+import type { MenuItemOut } from '../api/client'
 
 export type MenuGroup = { category: string; items: MenuItemOut[] }
 
@@ -17,10 +17,5 @@ export function paidRatio(paidCents: number, totalCents: number): number {
   return totalCents > 0 ? Math.min(1, paidCents / totalCents) : 0
 }
 
-/** Come ha pagato una persona, per l'elenco dei pagamenti del tavolo. */
-export function paymentModeLabel(mode: PaymentMode): string {
-  if (mode === 'ROMANA') return 'Alla romana'
-  if (mode === 'SPLIT') return 'Diviso per parti'
-  if (mode === 'OWN') return 'Propri piatti'
-  return 'Importo'
-}
+// Etichette dei modi di pagamento: condivise con le statistiche del ristoratore.
+export { paymentModeLabel } from '../lib/paymentMode'

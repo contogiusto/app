@@ -68,7 +68,7 @@
 }
 .stats-tile--hero .stats-tile-label,
 .stats-tile--hero .stats-tile-note {
-  color: oklch(1 0 0 / 0.82);
+  color: var(--on-accent-soft);
 }
 .stats-tile--warn {
   background: var(--warn-tint);
@@ -185,7 +185,8 @@
   min-height: 2px;
   border-radius: 4px 4px 0 0;
   background: var(--accent);
-  transition: height 0.3s var(--ease);
+  transform-origin: bottom;
+  animation: bar-grow-y 0.3s var(--ease) both;
 }
 .chart-col[data-active] .chart-bar {
   background: var(--accent-deep);
@@ -286,12 +287,20 @@
   height: 100%;
   border-radius: 4px;
   background: var(--accent);
-  transition: width 0.3s var(--ease);
+  transform-origin: left;
+  animation: bar-grow-x 0.3s var(--ease) both;
+}
+/* Le barre crescono dalla base all'ingresso: solo transform (DESIGN.md, Movimento). */
+@keyframes bar-grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes bar-grow-x {
+  from { transform: scaleX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chart-bar,
   .barlist-bar {
-    transition: none;
+    animation: none;
   }
 }

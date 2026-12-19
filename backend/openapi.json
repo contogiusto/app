@@ -1493,15 +1493,22 @@
         "type": "object"
       },
       "StatsCustomersOut": {
-        "description": "Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano\nsolo i conteggi da account e da ospite.",
+        "description": "Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano\nsolo i conteggi dei pagamenti da account e da ospite, senza importi.",
         "properties": {
           "account_payments": {
             "title": "Account Payments",
             "type": "integer"
           },
           "account_revenue": {
-            "title": "Account Revenue",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Revenue"
           },
           "avg_spend": {
             "anyOf": [
@@ -1549,8 +1556,15 @@
             "type": "integer"
           },
           "guest_revenue": {
-            "title": "Guest Revenue",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Revenue"
           },
           "new_customers": {
             "anyOf": [
@@ -1582,9 +1596,7 @@
         "required": [
           "sufficient",
           "account_payments",
-          "account_revenue",
-          "guest_payments",
-          "guest_revenue"
+          "guest_payments"
         ],
         "title": "StatsCustomersOut",
         "type": "object"

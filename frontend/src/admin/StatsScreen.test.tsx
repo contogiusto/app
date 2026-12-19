@@ -219,3 +219,24 @@ describe('statistiche', () => {
     click.mockRestore()
   })
 })
+
+describe('statistiche: soglia dei clienti', () => {
+  it('senza nuovi e di ritorno non mostra i numeri', async () => {
+    const base = stats()
+    mocks.stats.get.mockResolvedValue(
+      stats({ customers: { ...base.customers, new_customers: null, returning_customers: null } }),
+    )
+    renderAt('/admin/stats?dal=2026-03-01&al=2026-03-03')
+    const clienti = await screen.findByRole('region', { name: 'Clienti' })
+    expect(within(clienti).getByText('nuovi e di ritorno: troppo pochi per mostrarli')).toBeInTheDocument()
+  })
+
+  it('sotto la soglia nessun importo da account o da ospite', async () => {
+    mocks.stats.get.mockResolvedValue(
+      stats({ customers: { sufficient: false, account_payments: 1, guest_payments: 3, cities: [] } }),
+    )
+    renderAt('/admin/stats?dal=2026-03-01&al=2026-03-03')
+    const clienti = await screen.findByRole('region', { name: 'Clienti' })
+    expect(within(clienti).queryByText(/€/)).not.toBeInTheDocument()
+  })
+})

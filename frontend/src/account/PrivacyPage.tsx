@@ -91,7 +91,8 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
           sono più utilizzabili e il sistema li ripulisce; di ciascuno resta comunque solo un codice
           non leggibile. I pagamenti già effettuati restano perché servono al
           ristorante per i suoi conti, ma non sono più collegati a te, e il nome che avevi indicato
-          al tavolo su quei pagamenti viene sostituito con «Cliente eliminato». I pagamenti fatti
+          al tavolo su quei pagamenti viene sostituito con «Cliente eliminato»; nelle statistiche
+          del ristorante contano come pagamenti da ospite. I pagamenti fatti
           da ospite, senza account, non sono collegati a nessun account e restano com’erano.
         </p>
 

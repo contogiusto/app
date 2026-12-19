@@ -1,8 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ApiError, api, type PaymentMode, type Stats } from '../api/client'
+import { ApiError, api, type Stats } from '../api/client'
 import { formatMoney, parseMoney } from '../lib/money'
+import { paymentModeLabel } from '../lib/paymentMode'
 import { ErrorNote, SectionHeader } from './parts'
 import { BarList, ColumnChart } from './stats/charts'
 import './stats/stats.css'
@@ -23,8 +24,6 @@ import {
 const messageOf = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Qualcosa è andato storto: riprova'
 
-const money = (value: string) => parseMoney(value)
-const euro = (cents: number) => formatMoney(cents)
 const count = (n: number) => n.toLocaleString('it-IT')
 
 const PRESETS: { id: Preset; label: string }[] = [
@@ -33,12 +32,6 @@ const PRESETS: { id: Preset; label: string }[] = [
   { id: 'last-month', label: 'Mese scorso' },
 ]
 
-const MODES: Record<PaymentMode, string> = {
-  ROMANA: 'Alla romana',
-  SPLIT: 'Diviso per un numero',
-  OWN: 'Propri piatti',
-  AMOUNT: 'Importo alla cassa',
-}
 const METHODS: Record<string, string> = { ONLINE: 'Online', CASH: 'Contanti' }
 
 /** Pagina "Statistiche" del ristoratore (intent 0010): i numeri li calcola il server. */
@@ -183,34 +176,34 @@ function Loading() {
 }
 
 function Report({ data, period }: { data: Stats; period: Period }) {
-  const revenue = money(data.period.revenue)
-  const previous = money(data.previous_period.revenue)
+  const revenue = parseMoney(data.period.revenue)
+  const previous = parseMoney(data.previous_period.revenue)
   const delta = change(revenue, previous)
-  const pending = money(data.period.pending_cash)
+  const pending = parseMoney(data.period.pending_cash)
   const empty = data.period.payments === 0 && data.tables.served === 0 && pending === 0
 
   return (
     <>
       <div className="stats-tiles">
-        <Tile label="Oggi" value={euro(money(data.today.revenue))} note={`${count(data.today.payments)} pagamenti`} />
+        <Tile label="Oggi" value={formatMoney(parseMoney(data.today.revenue))} note={`${count(data.today.payments)} pagamenti`} />
         <Tile
           label="Questo mese"
-          value={euro(money(data.month_to_date.revenue))}
+          value={formatMoney(parseMoney(data.month_to_date.revenue))}
           note={`dal 1° a oggi · ${count(data.month_to_date.payments)} pagamenti`}
         />
         <Tile
           label="Incassato nel periodo"
-          value={euro(revenue)}
+          value={formatMoney(revenue)}
           note={
             delta === null
               ? 'Nessun incasso nel periodo precedente'
-              : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)}% sul periodo precedente (${euro(previous)})`
+              : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)}% sul periodo precedente (${formatMoney(previous)})`
           }
           hero
         />
         <Tile
           label="Contanti da confermare"
-          value={euro(pending)}
+          value={formatMoney(pending)}
           note={
             pending > 0
               ? `${count(data.period.pending_cash_payments)} pagamenti, non inclusi nell’incassato`
@@ -229,15 +222,15 @@ function Report({ data, period }: { data: Stats; period: Period }) {
           {daysIn(period) > 1 && (
             <Section title="Andamento" sub="Incassato per giorno, confrontato con il periodo precedente di pari durata">
               <ColumnChart
-                summary={`Incassato per giorno dal ${dateLabel(period.from)} al ${dateLabel(period.to)}: in totale ${euro(revenue)}, contro ${euro(previous)} del periodo precedente.`}
+                summary={`Incassato per giorno dal ${dateLabel(period.from)} al ${dateLabel(period.to)}: in totale ${formatMoney(revenue)}, contro ${formatMoney(previous)} del periodo precedente.`}
                 columns={data.daily.map((d) => ({
                   key: d.date,
                   label: dayLabel(d.date),
                   title: dateLabel(d.date),
-                  value: money(d.revenue),
-                  compare: money(d.previous_revenue),
+                  value: parseMoney(d.revenue),
+                  compare: parseMoney(d.previous_revenue),
                 }))}
-                format={euro}
+                format={formatMoney}
                 seriesLabel="Periodo scelto"
                 compareLabel="Periodo precedente"
                 labelEvery={Math.max(1, Math.ceil(data.daily.length / 6))}
@@ -266,21 +259,21 @@ function Report({ data, period }: { data: Stats; period: Period }) {
             <div className="stats-two">
               <BarList
                 label="Modi di pagamento"
-                format={euro}
+                format={formatMoney}
                 bars={data.modes.map((m) => ({
                   key: m.mode,
-                  label: MODES[m.mode],
-                  value: money(m.revenue),
+                  label: paymentModeLabel(m.mode),
+                  value: parseMoney(m.revenue),
                   note: `${count(m.payments)} pag.`,
                 }))}
               />
               <BarList
                 label="Metodi di pagamento"
-                format={euro}
+                format={formatMoney}
                 bars={data.methods.map((m) => ({
                   key: m.method,
                   label: METHODS[m.method] ?? m.method,
-                  value: money(m.revenue),
+                  value: parseMoney(m.revenue),
                   note: `${count(m.payments)} pag.`,
                 }))}
               />
@@ -295,7 +288,7 @@ function Report({ data, period }: { data: Stats; period: Period }) {
 }
 
 function avg(value: string | null | undefined) {
-  return value == null ? '—' : euro(money(value))
+  return value == null ? '—' : formatMoney(parseMoney(value))
 }
 
 function HoursChart({ data }: { data: Stats }) {
@@ -303,17 +296,17 @@ function HoursChart({ data }: { data: Stats }) {
   if (used.length === 0) return <p className="stats-note">Nessun pagamento incassato nel periodo.</p>
   // Si mostrano solo le ore dal primo all'ultimo pagamento: la notte vuota non serve.
   const hours = data.hourly.filter((h) => h.hour >= Math.min(...used) && h.hour <= Math.max(...used))
-  const peak = hours.reduce((a, b) => (money(b.revenue) > money(a.revenue) ? b : a))
+  const peak = hours.reduce((a, b) => (parseMoney(b.revenue) > parseMoney(a.revenue) ? b : a))
   return (
     <ColumnChart
-      summary={`Incassato per ora: il picco è tra le ${peak.hour} e le ${peak.hour + 1}, con ${euro(money(peak.revenue))}.`}
+      summary={`Incassato per ora: il picco è tra le ${peak.hour} e le ${peak.hour + 1}, con ${formatMoney(parseMoney(peak.revenue))}.`}
       columns={hours.map((h) => ({
         key: String(h.hour),
         label: String(h.hour),
         title: `dalle ${h.hour} alle ${h.hour + 1}`,
-        value: money(h.revenue),
+        value: parseMoney(h.revenue),
       }))}
-      format={euro}
+      format={formatMoney}
       seriesLabel="Incassato"
       tableCaption="Incassato per ora"
       columnHeader="Ora"
@@ -332,11 +325,11 @@ function Dishes({ data }: { data: Stats }) {
     )
   }
   const sorted = [...data.dishes].sort((a, b) =>
-    by === 'value' ? money(b.value) - money(a.value) : b.quantity - a.quantity,
+    by === 'value' ? parseMoney(b.value) - parseMoney(a.value) : b.quantity - a.quantity,
   )
   const visible = all ? sorted : sorted.slice(0, 10)
-  const format = by === 'value' ? euro : (n: number) => `${count(n)} pz`
-  const valueOf = (item: { value: string; quantity: number }) => (by === 'value' ? money(item.value) : item.quantity)
+  const format = by === 'value' ? formatMoney : (n: number) => `${count(n)} pz`
+  const valueOf = (item: { value: string; quantity: number }) => (by === 'value' ? parseMoney(item.value) : item.quantity)
   return (
     <Section
       title="Piatti e categorie"
@@ -362,7 +355,7 @@ function Dishes({ data }: { data: Stats }) {
           <BarList
             label="Piatti"
             format={format}
-            bars={visible.map((d) => ({ key: `${d.name}-${d.category}`, label: d.name, detail: d.category ?? undefined, value: valueOf(d) }))}
+            bars={visible.map((d, i) => ({ key: `${i}-${d.name}`, label: d.name, detail: d.category ?? undefined, value: valueOf(d) }))}
           />
           {sorted.length > 10 && (
             <button type="button" className="btn btn--ghost" onClick={() => setAll(!all)} style={{ marginTop: 10 }}>
@@ -393,19 +386,27 @@ function Customers({ data }: { data: Stats }) {
         <Tile
           label="Pagamenti da account"
           value={count(c.account_payments)}
-          note={euro(money(c.account_revenue))}
+          note={c.account_revenue == null ? undefined : formatMoney(parseMoney(c.account_revenue))}
         />
         <Tile
           label="Pagamenti da ospite"
           value={count(c.guest_payments)}
-          note={`${euro(money(c.guest_revenue))} · anche quelli alla cassa`}
+          note={
+            c.guest_revenue == null
+              ? 'anche quelli alla cassa'
+              : `${formatMoney(parseMoney(c.guest_revenue))} · anche quelli alla cassa`
+          }
         />
         {c.sufficient && (
           <>
             <Tile
               label="Clienti registrati"
               value={count(c.customers ?? 0)}
-              note={`${count(c.new_customers ?? 0)} nuovi · ${count(c.returning_customers ?? 0)} di ritorno`}
+              note={
+                c.new_customers == null
+                  ? 'nuovi e di ritorno: troppo pochi per mostrarli'
+                  : `${count(c.new_customers)} nuovi · ${count(c.returning_customers ?? 0)} di ritorno`
+              }
             />
             <Tile
               label="Spesa media per cliente"
@@ -434,7 +435,8 @@ function Customers({ data }: { data: Stats }) {
       )}
       {c.sufficient && (
         <p className="stats-note" style={{ marginTop: 14 }}>
-          Le città con meno di 5 clienti sono raccolte in «Altre o non indicate».
+          Le città con meno di 5 clienti sono raccolte in «Altre o non indicate», che si mostra
+          solo se arriva almeno a 5.
         </p>
       )}
     </Section>

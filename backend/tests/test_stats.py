@@ -369,54 +369,81 @@ def _clienti_al_tavolo(db, loc, citta, quando="2026-03-10T21:00+01:00", importo=
 
 def test_pagamenti_da_account_e_da_ospite(db):
     loc = Locale(db)
+    _clienti_al_tavolo(db, loc, ["Milano"] * stats.K_ANONIMATO, importo="10.00")
     s = loc.sessione("2026-03-10T20:00+01:00")
-    cliente = _cliente(db, 1)
-    loc.paga(s, "10.00", "2026-03-10T21:00+01:00", cliente=cliente)
     loc.paga(s, "4.00", "2026-03-10T21:01+01:00")
     loc.paga(
         s, "6.00", "2026-03-10T21:02+01:00", mode=PaymentMode.AMOUNT, method=PaymentMethod.CASH
     )
 
-    out = calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10))
+    c = calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)).customers
 
-    c = out.customers
-    assert (c.account_payments, c.account_revenue) == (1, Decimal("10.00"))
+    assert c.sufficient is True
+    assert (c.account_payments, c.account_revenue) == (5, Decimal("50.00"))
     assert (c.guest_payments, c.guest_revenue) == (2, Decimal("10.00"))
 
 
-def test_sotto_la_soglia_niente_medie_ne_citta(db):
+def test_sotto_la_soglia_solo_i_conteggi(db):
+    """ADR 0005: con meno di K clienti nessun importo, nemmeno da account o da ospite (con un
+    cliente solo l'incassato da account sarebbe la sua spesa; quello da ospite, sottratto dal
+    totale, darebbe lo stesso numero)."""
     loc = Locale(db)
-    _clienti_al_tavolo(db, loc, ["Milano"] * (stats.K_ANONIMATO - 1))
+    _clienti_al_tavolo(db, loc, ["Milano"])
+    s = loc.sessione("2026-03-10T20:00+01:00")
+    loc.paga(s, "4.00", "2026-03-10T21:01+01:00")
 
     c = calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)).customers
 
     assert c.sufficient is False
-    assert c.account_payments == stats.K_ANONIMATO - 1
+    assert (c.account_payments, c.guest_payments) == (1, 1)
+    assert c.account_revenue is None
+    assert c.guest_revenue is None
     assert c.customers is None
     assert c.avg_spend is None
     assert c.avg_visits is None
     assert c.new_customers is None
+    assert c.returning_customers is None
     assert c.cities == []
+
+
+def _abituali(db, loc, n):
+    """`n` clienti venuti a febbraio e tornati due volte a marzo (15 € a visita)."""
+    clienti = _clienti_al_tavolo(db, loc, ["Milano"] * n, quando="2026-02-10T21:00+01:00")
+    for cliente in clienti:
+        for giorno in ("10", "12"):
+            s = loc.sessione(f"2026-03-{giorno}T20:00+01:00", f"2026-03-{giorno}T22:00+01:00")
+            loc.paga(s, "15.00", f"2026-03-{giorno}T21:00+01:00", cliente=cliente)
+    return clienti
 
 
 def test_clienti_nuovi_di_ritorno_e_medie(db):
     loc = Locale(db)
-    # Due clienti già venuti a febbraio, poi tornati; tre nuovi.
-    habitue = _clienti_al_tavolo(db, loc, ["Milano", "Milano"], quando="2026-02-10T21:00+01:00")
-    for cliente in habitue:
-        for giorno in ("10", "12"):
-            s = loc.sessione(f"2026-03-{giorno}T20:00+01:00", f"2026-03-{giorno}T22:00+01:00")
-            loc.paga(s, "15.00", f"2026-03-{giorno}T21:00+01:00", cliente=cliente)
-    _clienti_al_tavolo(db, loc, ["Milano", None, ""], importo="10.00")
+    _abituali(db, loc, 5)
+    _clienti_al_tavolo(db, loc, ["Milano", None, "", "Lodi", "Pavia"], importo="10.00")
 
     c = calcola(db, loc, date(2026, 3, 1), date(2026, 3, 31)).customers
 
     assert c.sufficient is True
-    assert c.customers == 5
-    assert c.new_customers == 3
-    assert c.returning_customers == 2
-    assert c.avg_visits == Decimal("1.4")  # (2 + 2 + 1 + 1 + 1) / 5
-    assert c.avg_spend == Decimal("18.00")  # (60 + 30) / 5
+    assert c.customers == 10
+    assert c.new_customers == 5
+    assert c.returning_customers == 5
+    assert c.avg_visits == Decimal("1.5")  # (5 × 2 + 5 × 1) / 10
+    assert c.avg_spend == Decimal("20.00")  # (5 × 30 + 5 × 10) / 10
+
+
+def test_nuovi_o_di_ritorno_sotto_la_soglia_non_si_mostrano(db):
+    """Se uno dei due gruppi ha meno di K clienti non si mostrano né l'uno né l'altro
+    (l'altro si ricaverebbe dal totale)."""
+    loc = Locale(db)
+    _abituali(db, loc, 2)
+    _clienti_al_tavolo(db, loc, ["Milano"] * 4, importo="10.00")
+
+    c = calcola(db, loc, date(2026, 3, 1), date(2026, 3, 31)).customers
+
+    assert c.sufficient is True
+    assert c.customers == 6
+    assert c.new_customers is None
+    assert c.returning_customers is None
 
 
 def test_citta_normalizzate_e_gruppi_piccoli_accorpati(db):
@@ -424,15 +451,25 @@ def test_citta_normalizzate_e_gruppi_piccoli_accorpati(db):
     _clienti_al_tavolo(
         db,
         loc,
-        ["Milano", " milano ", "MILANO", "Milano", "milano", "Lodi", "Pavia", "Pavia", None],
+        ["Milano", " milano ", "MILANO", "Milano", "milano"]
+        + ["Lodi", "Pavia", "Pavia", None, "Como"],
     )
 
     c = calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)).customers
 
     assert [(g.name, g.customers) for g in c.cities] == [
         ("Milano", 5),
-        (stats.ALTRE_CITTA, 4),
+        (stats.ALTRE_CITTA, 5),
     ]
+
+
+def test_altre_citta_sotto_la_soglia_non_si_mostrano(db):
+    loc = Locale(db)
+    _clienti_al_tavolo(db, loc, ["Milano"] * 5 + ["Lodi"])
+
+    c = calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)).customers
+
+    assert [(g.name, g.customers) for g in c.cities] == [("Milano", 5)]
 
 
 def test_nessun_dato_personale_nella_risposta_ne_nel_csv(db):
@@ -582,3 +619,14 @@ def test_api_csv_scaricabile(client, auth_header):
     )
     assert r.content.startswith("\ufeff".encode())
     assert "Statistiche;ristorante-di-test;01/03/2026;31/03/2026" in r.text
+
+
+def test_csv_sotto_la_soglia_senza_importi_dei_clienti(db):
+    loc = Locale(db)
+    _clienti_al_tavolo(db, loc, ["Milano"], importo="37.40")
+
+    testo = stats.csv_statistiche(calcola(db, loc, date(2026, 3, 10), date(2026, 3, 10)), "x")
+    sezione = testo.split("Clienti (aggregati)")[1]
+
+    assert "Pagamenti da account;1;\n" in sezione
+    assert "37,40" not in sezione

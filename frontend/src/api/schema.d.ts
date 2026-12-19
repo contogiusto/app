@@ -1427,13 +1427,13 @@ export interface components {
         /**
          * StatsCustomersOut
          * @description Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano
-         *     solo i conteggi da account e da ospite.
+         *     solo i conteggi dei pagamenti da account e da ospite, senza importi.
          */
         StatsCustomersOut: {
             /** Account Payments */
             account_payments: number;
             /** Account Revenue */
-            account_revenue: string;
+            account_revenue?: string | null;
             /** Avg Spend */
             avg_spend?: string | null;
             /** Avg Visits */
@@ -1448,7 +1448,7 @@ export interface components {
             /** Guest Payments */
             guest_payments: number;
             /** Guest Revenue */
-            guest_revenue: string;
+            guest_revenue?: string | null;
             /** New Customers */
             new_customers?: number | null;
             /** Returning Customers */
