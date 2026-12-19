@@ -521,7 +521,9 @@ function SharesRow({ shares, max, onChange }: { shares: number; max: number; onC
 }
 
 const sharesText = (shares: number) =>
-  shares === 1 ? 'Paghi la tua quota.' : `Paghi ${shares} quote: per te e per altre ${shares - 1 === 1 ? 'una persona' : `${shares - 1} persone`}.`
+  shares === 1
+    ? 'Paghi la tua quota.'
+    : `Paghi ${shares} quote: per te e per ${shares === 2 ? 'un’altra persona' : `altre ${shares - 1} persone`}.`
 
 export function RomanaSelect({
   tableId,

@@ -497,7 +497,7 @@ describe('romana vincolante (intent 0007)', () => {
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
     await user.click(await screen.findByRole('button', { name: 'Aggiungi quote' }))
     expect(await screen.findByText(/20,00/)).toBeInTheDocument()
-    expect(screen.getByText(/per te e per altre una persona/)).toBeInTheDocument()
+    expect(screen.getByText(/per te e per un’altra persona/)).toBeInTheDocument()
     expect(mocks.quote).toHaveBeenLastCalledWith(5, 'tok', 'ROMANA', undefined, 2, expect.anything())
     await user.click(screen.getByRole('button', { name: /Continua/ }))
     await user.click(await screen.findByRole('button', { name: /Pago alla cassa/ }))
