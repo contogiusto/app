@@ -24,10 +24,11 @@ class Settings(BaseSettings):
     # Gli header dell'IP del client (x-real-ip, x-forwarded-for) si leggono solo dietro il proxy
     # di Vercel, che li riscrive: altrove chiunque potrebbe falsificarli per aggirare il limite.
     trust_proxy_headers: bool = Field(default_factory=lambda: bool(os.environ.get("VERCEL")))
-    # Login: solo i tentativi falliti, per IP e per username.
+    # Login: solo i tentativi falliti, per IP e per username. Finestra di 5 minuti: chi sbaglia
+    # aspetta poco, un attacco resta lento (al massimo 60 tentativi l'ora per utente).
     rate_limit_login_ip_max: int = 20
     rate_limit_login_user_max: int = 5
-    rate_limit_login_window: int = 900
+    rate_limit_login_window: int = 300
     # Endpoint pubblici: accessi con token errato per IP...
     rate_limit_public_fail_max: int = 20
     rate_limit_public_fail_window: int = 600

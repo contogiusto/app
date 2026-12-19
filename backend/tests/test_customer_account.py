@@ -78,7 +78,7 @@ def test_il_token_in_chiaro_non_e_nel_db(client, db, make_customer, posta):
     assert token not in salvato.token_hash and len(salvato.token_hash) == 64
 
 
-def test_la_richiesta_e_limitata_per_email(client, make_customer, posta, monkeypatch):
+def test_la_richiesta_e_limitata_per_email(orologio, client, make_customer, posta, monkeypatch):
     # Il limite per IP qui non deve intervenire: si prova solo quello per email.
     monkeypatch.setattr(settings, "rate_limit_reset_ip_max", 1000)
     make_customer("anna@example.com")
@@ -92,7 +92,7 @@ def test_la_richiesta_e_limitata_per_email(client, make_customer, posta, monkeyp
     assert _chiedi(client, "nessuno@example.com").status_code == 429
 
 
-def test_la_richiesta_e_limitata_per_ip(client, posta):
+def test_la_richiesta_e_limitata_per_ip(orologio, client, posta):
     for i in range(settings.rate_limit_reset_ip_max):
         assert _chiedi(client, f"utente{i}@example.com").status_code == 202
     assert _chiedi(client, "altro@example.com").status_code == 429

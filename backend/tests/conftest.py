@@ -139,3 +139,19 @@ def customer_header(make_customer):
         return {"Authorization": f"Bearer {create_customer_token(customer)}"}, customer
 
     return _header
+
+
+@pytest.fixture
+def orologio(monkeypatch):
+    """Tempo controllabile per il rate limit: `orologio.t` è l'ora corrente in secondi.
+
+    Le finestre sono fisse: con l'orologio vero un test che ne attraversa il confine vede il
+    contatore azzerarsi e fallisce a caso. Ogni test che aspetta un 429 deve usarlo.
+    """
+    from app import ratelimit
+
+    class Orologio:
+        t = 1_000_000.0
+
+    monkeypatch.setattr(ratelimit, "_adesso", lambda: Orologio.t)
+    return Orologio

@@ -24,11 +24,19 @@ class Invalid(DomainError):
     status_code = 422
 
 
+def attesa_in_parole(secondi: int) -> str:
+    """L'attesa di `Retry-After` detta a chi legge: minuti arrotondati per eccesso."""
+    if secondi < 60:
+        return "meno di un minuto"
+    minuti = -(-secondi // 60)
+    return "1 minuto" if minuti == 1 else f"{minuti} minuti"
+
+
 class TooManyRequests(DomainError):
     status_code = 429
 
     def __init__(self, retry_after: int):
-        super().__init__("Troppe richieste: riprova tra qualche istante")
+        super().__init__(f"Troppi tentativi: riprova tra {attesa_in_parole(retry_after)}")
         self.retry_after = retry_after
 
 

@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, text
 
 from app import ratelimit
 from app.config import settings
-from app.errors import TooManyRequests
+from app.errors import TooManyRequests, attesa_in_parole
 from app.models import (
     MenuItem,
     OrderItem,
@@ -17,17 +17,6 @@ from app.models import (
 
 TOKEN = "token-rate-limit"
 H = {"X-Table-Token": TOKEN}
-
-
-@pytest.fixture
-def orologio(monkeypatch):
-    """Tempo controllabile: `orologio.t` è l'ora corrente in secondi."""
-
-    class Orologio:
-        t = 1_000_000.0
-
-    monkeypatch.setattr(ratelimit, "_adesso", lambda: Orologio.t)
-    return Orologio
 
 
 @pytest.fixture
@@ -151,7 +140,7 @@ def test_ip_dal_proxy_fidato(limiti, header, atteso):
     assert ratelimit.ip_client(header, "10.0.0.1") == atteso
 
 
-def test_ip_header_ignorati_se_non_fidati(limiti):
+def test_ip_header_ignorati_se_non_fidati(orologio, limiti):
     limiti(trust_proxy_headers=False)
     ip = ratelimit.ip_client({"x-forwarded-for": "6.6.6.6", "x-real-ip": "6.6.6.6"}, "10.0.0.1")
     assert ip == "10.0.0.1"
@@ -168,7 +157,8 @@ def test_token_errato_oltre_il_limite_429(client, tavolo, orologio, limiti):
     r = client.get(f"/api/public/tables/{tavolo.id}", headers={"X-Table-Token": "no"})
     assert r.status_code == 429
     assert int(r.headers["Retry-After"]) >= 1
-    assert r.json()["detail"] == "Troppe richieste: riprova tra qualche istante"
+    attesa = int(r.headers["Retry-After"])
+    assert r.json()["detail"] == f"Troppi tentativi: riprova tra {messaggio_minuti(attesa)}"
     # Bloccato l'IP: anche il token giusto aspetta (non si può verificare un token a oltranza).
     assert client.get(f"/api/public/tables/{tavolo.id}", headers=H).status_code == 429
 
@@ -331,3 +321,27 @@ def test_limiti_disattivabili(client, tavolo, orologio, limiti):
     for _ in range(5):
         r = client.get(f"/api/public/tables/{tavolo.id}", headers={"X-Table-Token": "no"})
         assert r.status_code == 404
+
+
+def messaggio_minuti(secondi):
+    return attesa_in_parole(secondi)
+
+
+@pytest.mark.parametrize(
+    ("secondi", "testo"),
+    [
+        (1, "meno di un minuto"),
+        (59, "meno di un minuto"),
+        (60, "1 minuto"),
+        (61, "2 minuti"),
+        (299, "5 minuti"),
+        (900, "15 minuti"),
+    ],
+)
+def test_attesa_in_parole(secondi, testo):
+    assert attesa_in_parole(secondi) == testo
+    assert TooManyRequests(secondi).detail == f"Troppi tentativi: riprova tra {testo}"
+
+
+def test_finestra_degli_accessi_falliti_di_5_minuti():
+    assert settings.rate_limit_login_window == 300

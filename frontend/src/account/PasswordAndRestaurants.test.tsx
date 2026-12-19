@@ -40,14 +40,14 @@ describe('password dimenticata', () => {
     const user = userEvent.setup()
     const request = vi
       .spyOn(api.customer, 'requestPasswordReset')
-      .mockRejectedValue(new ApiError(429, 'Troppe richieste: riprova tra qualche istante'))
+      .mockRejectedValue(new ApiError(429, 'Troppi tentativi: riprova tra 5 minuti'))
     renderApp('/password-dimenticata')
     await user.click(screen.getByRole('button', { name: /Invia il link/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Inserisci la tua email')
     expect(request).not.toHaveBeenCalled()
     await user.type(screen.getByLabelText('Email'), 'anna@example.com')
     await user.click(screen.getByRole('button', { name: /Invia il link/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Troppe richieste')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Troppi tentativi: riprova tra 5 minuti')
   })
 })
 
