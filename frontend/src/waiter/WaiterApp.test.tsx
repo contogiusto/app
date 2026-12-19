@@ -98,6 +98,22 @@ const orderList: OrderList = {
     { id: 2, menu_item_id: 12, name: 'Birra', quantity: 3, unit_price: '8.00', line_total: '24.00', paid_quantity: 1 },
   ],
   total: '40.00',
+  initial_total: '40.00',
+  extras_total: '0.00',
+  extras_remaining: '0.00',
+}
+
+/** Dopo il primo pagamento: due voci extra, una ancora da pagare e una già pagata (ADR 0005). */
+const withExtras: OrderList = {
+  items: [
+    ...orderList.items,
+    { id: 3, menu_item_id: 14, name: 'Caffè', quantity: 2, unit_price: '1.50', line_total: '3.00', paid_quantity: 0, extra: true },
+    { id: 4, menu_item_id: 15, name: 'Amaro', quantity: 1, unit_price: '4.00', line_total: '4.00', paid_quantity: 1, extra: true },
+  ],
+  total: '47.00',
+  initial_total: '40.00',
+  extras_total: '7.00',
+  extras_remaining: '3.00',
 }
 
 const payments = (over: Partial<PaymentList> = {}): PaymentList => ({
@@ -310,14 +326,27 @@ describe('comanda', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('La voce è già stata pagata')
   })
 
-  it('con pagamenti già registrati blocca aggiunte e rimozioni', async () => {
+  it('dopo un pagamento si aggiungono extra e la comanda iniziale non si rimuove (0009)', async () => {
     mocks.payments.mockResolvedValue(
-      payments({ items: [online], paid_total: '10.00', remaining: '30.00' }),
+      payments({ items: [online], paid_total: '10.00', remaining: '37.00' }),
     )
+    mocks.orders.mockResolvedValue(withExtras)
+    const user = userEvent.setup()
     renderAt('/waiter/table/2')
-    expect(await screen.findByText(/non si possono più modificare/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Aggiungi ordine/ })).toBeDisabled()
+    expect(await screen.findByText(/i nuovi piatti vanno negli extra/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rimuovi Birra' })).toBeDisabled()
+
+    const extra = screen.getByRole('list', { name: 'Extra' })
+    expect(within(extra).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(extra).getByRole('button', { name: 'Rimuovi Caffè' })).toBeEnabled()
+    expect(within(extra).getByRole('button', { name: 'Rimuovi Amaro' })).toBeDisabled()
+    expect(within(extra).getByText(/pagati 1 di 1/)).toBeInTheDocument()
+    expect(screen.getByText('Extra da pagare').parentElement).toHaveTextContent(/3,00.*di.*7,00/)
+    const comanda = screen.getByRole('list', { name: 'Comanda' })
+    expect(within(comanda).queryByText('Caffè')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Aggiungi extra/ }))
+    expect(await screen.findByRole('dialog', { name: 'Aggiungi agli extra' })).toBeInTheDocument()
   })
 })
 
@@ -457,6 +486,38 @@ describe('pagamento registrato alla cassa', () => {
       items: [{ order_item_id: 2, quantity: 1 }],
       people: 1,
     })
+  })
+
+  it('soli extra: niente «persone», si mandano 0 persone (0009)', async () => {
+    mocks.recordCashier.mockResolvedValue({ ...cash, id: 9, status: 'COMPLETED', people: 0 })
+    mocks.payments.mockResolvedValue(payments({ items: [online], paid_total: '10.00', remaining: '37.00' }))
+    mocks.orders.mockResolvedValue(withExtras)
+    const user = userEvent.setup()
+    renderAt('/waiter/table/2')
+    await user.click(await screen.findByRole('button', { name: /Registra alla cassa/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Pagamento alla cassa/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Piatti' }))
+    expect(within(dialog).getByRole('list', { name: 'Extra da incassare' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi Caffè' }))
+    expect(within(dialog).queryByRole('button', { name: 'Aggiungi persone' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Registra pagamento' }))
+    expect(mocks.recordCashier).toHaveBeenCalledWith(20, {
+      items: [{ order_item_id: 3, quantity: 1 }],
+      people: 0,
+    })
+  })
+
+  it('l’importo libero copre solo il conto iniziale (0009)', async () => {
+    mocks.payments.mockResolvedValue(payments({ items: [online], paid_total: '10.00', remaining: '37.00' }))
+    mocks.orders.mockResolvedValue(withExtras)
+    const user = userEvent.setup()
+    renderAt('/waiter/table/2')
+    await user.click(await screen.findByRole('button', { name: /Registra alla cassa/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Pagamento alla cassa/ })
+    // residuo 37,00, di cui 3,00 di extra: l'importo libero arriva a 34,00
+    await user.type(within(dialog).getByLabelText(/Importo pagato/), '34,01')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/conto iniziale.*34,00/)
+    expect(within(dialog).getByRole('button', { name: 'Registra pagamento' })).toBeDisabled()
   })
 
   it('un pagamento registrato dal cameriere porta il suo nome nell\'elenco', async () => {
