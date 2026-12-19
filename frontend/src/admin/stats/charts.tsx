@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { showLabel } from './axis'
 
 /**
  * Grafici delle statistiche, in HTML/CSS con i token del tema (nessuna libreria).
@@ -95,7 +96,7 @@ export function ColumnChart({
               )}
             </div>
             <span className="chart-axis" aria-hidden="true">
-              {i % labelEvery === 0 || i === columns.length - 1 ? c.label : ''}
+              {showLabel(i, columns.length, labelEvery) ? c.label : ''}
             </span>
           </div>
         ))}

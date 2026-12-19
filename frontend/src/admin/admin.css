@@ -30,7 +30,27 @@
   }
 }
 
+.admin-nav {
+  /* Su schermi stretti la navigazione scorre in orizzontale invece di uscire dalla barra. */
+  min-width: min(96px, 100%);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Tablet e telefono: le quattro voci vanno su una riga propria sotto il titolo. */
+@media (max-width: 900px) {
+  header:has(> .admin-nav) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  header > .admin-nav {
+    order: 10;
+    flex-basis: 100%;
+    margin-right: 0 !important;
+  }
+}
 .admin-nav a {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 8px 14px;
   border-radius: 10px;
   font-size: 14px;

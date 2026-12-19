@@ -1,7 +1,7 @@
 # 0010 — Statistiche del ristoratore (design)
 
 - **Intent:** [docs/intents/0010-statistiche-ristoratore.md](../intents/0010-statistiche-ristoratore.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** [0005 — Statistiche sui clienti solo aggregate, con soglia minima](../adr/0005-statistiche-clienti-aggregate.md) (accettata)
 
 ## Contesto
@@ -37,7 +37,7 @@ Per il periodo, sui pagamenti `COMPLETED` del ristorante:
 - visite medie per cliente e spesa media per cliente;
 - **città**: `lower(trim(city))` (mostrata con l'iniziale maiuscola), `NULL`/vuota → «Non indicata».
 
-**Soglia `K = 5`** (costante in `app/stats.py`): una città con meno di 5 clienti confluisce in «Altro»; se «Altro» stesso resta sotto 5, si unisce a «Non indicata». Se i clienti registrati del periodo sono meno di 5, la sezione clienti (medie comprese: con un cliente solo la spesa media è la sua spesa) restituisce solo il conteggio da account/ospite e `sufficient: false`, e la pagina spiega «Troppo pochi clienti registrati per mostrare dati anonimi». Nessun campo della risposta contiene id, nomi, email o `customer_nickname`.
+**Soglia `K = 5`** (costante `K_ANONIMATO` in `app/stats.py`): le città con meno di 5 clienti e quelle non indicate confluiscono in un solo gruppo, «Altre o non indicate» (nessun dato di spesa per città, solo conteggi). Se i clienti registrati del periodo sono meno di 5, la sezione clienti (medie comprese: con un cliente solo la spesa media è la sua spesa) restituisce solo il conteggio da account/ospite e `sufficient: false`, e la pagina spiega «Troppo pochi clienti registrati per mostrare dati anonimi». Nessun campo della risposta contiene id, nomi, email o `customer_nickname`.
 
 ### Backend
 - **`app/stats.py`** (logica pura su `Session`, niente commit): `statistiche(db, restaurant_id, dal, al, oggi) -> Statistiche` e `csv_statistiche(stats) -> str`. Query aggregate in SQL (`GROUP BY` sul giorno, sull'ora, su modo/metodo, su piatto), una funzione per sezione, tutte con il join fino a `restaurant_table.restaurant_id = :rid`. `oggi` è un parametro: il router lo legge dal DB (`(now() AT TIME ZONE 'Europe/Rome')::date`), i test lo passano fisso. I giorni senza incassi si riempiono con zero in Python.
@@ -81,17 +81,23 @@ Il criterio «un piatto poi eliminato o rinominato compare con i dati dell'epoca
 
 ## Piano a task
 - [x] 1. ADR 0005 e modifica al criterio dell'intent — verifica: approvati dall'utente.
-- [ ] 2. Test (rossi) di `app/stats.py` per incassato e contanti da confermare, confini del giorno (00:30/23:30, cambi d'ora), giorni a zero, periodo precedente, oggi/mese — verifica: `pytest tests/test_stats.py` fallisce per le ragioni giuste.
-- [ ] 3. `app/stats.py`: riepilogo, per giorno, per ora, modi/metodi — verifica: test del passo 2 verdi.
-- [ ] 4. Test e codice per tavoli/coperti/scontrino medio e piatti/categorie (prezzi congelati, tavolo chiuso a forza, piatto non disponibile) — verifica: test verdi.
-- [ ] 5. Test e codice per i clienti aggregati: account/ospite, nuovi/di ritorno, medie, città normalizzate, soglia K (città accorpate, sezione con meno di 5 clienti), nessun dato personale nella struttura — verifica: test verdi.
-- [ ] 6. `csv_statistiche`: formato italiano, BOM, sezioni, apostrofo contro la CSV injection, numeri uguali all'oggetto — verifica: test sul testo prodotto.
-- [ ] 7. Router `stats.py` + schemi + registrazione in `main.py`; test API (403 per WAITER, SUPERADMIN e password provvisoria; 422 su intervallo non valido; intestazioni del CSV); casi in `test_tenancy.py` (dati di un altro locale esclusi dal JSON e dal CSV) — verifica: `pytest`, e togliendo il filtro per ristorante il test di tenancy fallisce.
-- [ ] 8. `export_openapi` + `npm run api:types`; `api.staff.stats` in `client.ts` — verifica: `test_openapi_sync` verde, `npm run build`.
-- [ ] 9. `stats/period.ts` con test (scorciatoie, mese scorso a gennaio, intervalli invalidi) — verifica: `npm run test`.
-- [ ] 10. `StatsScreen` + `stats/charts.tsx` + voce e rotta in `AdminApp`; test di schermata con `vi.mock` di `api.staff` (schede, cambio periodo, stato vuoto, errore, sezione clienti insufficiente, download CSV) — verifica: `npm run lint && npm run test`.
-- [ ] 11. Informativa (`PrivacyPage`), `domain.md`, `CLAUDE.md` — verifica: rilettura incrociata con l'ADR.
-- [ ] 12. Prova nell'app vera con dati di esempio su tablet e desktop: periodi, grafici, tabelle dei valori da tastiera, contrasto, CSV aperto in un foglio di calcolo; `impeccable audit` sulla schermata — verifica: schermate allegate alla PR.
+- [x] 2. Test (rossi) di `app/stats.py` per incassato e contanti da confermare, confini del giorno (00:30/23:30, cambi d'ora), giorni a zero, periodo precedente, oggi/mese — verifica: `pytest tests/test_stats.py` fallisce per le ragioni giuste.
+- [x] 3. `app/stats.py`: riepilogo, per giorno, per ora, modi/metodi — verifica: test del passo 2 verdi.
+- [x] 4. Test e codice per tavoli/coperti/scontrino medio e piatti/categorie (prezzi congelati, tavolo chiuso a forza, piatto non disponibile) — verifica: test verdi.
+- [x] 5. Test e codice per i clienti aggregati: account/ospite, nuovi/di ritorno, medie, città normalizzate, soglia K (città accorpate, sezione con meno di 5 clienti), nessun dato personale nella struttura — verifica: test verdi.
+- [x] 6. `csv_statistiche`: formato italiano, BOM, sezioni, apostrofo contro la CSV injection, numeri uguali all'oggetto — verifica: test sul testo prodotto.
+- [x] 7. Router `stats.py` + schemi + registrazione in `main.py`; test API (403 per WAITER, SUPERADMIN e password provvisoria; 422 su intervallo non valido; intestazioni del CSV); casi in `test_tenancy.py` (dati di un altro locale esclusi dal JSON e dal CSV) — verifica: `pytest`, e togliendo il filtro per ristorante il test di tenancy fallisce.
+- [x] 8. `export_openapi` + `npm run api:types`; `api.staff.stats` in `client.ts` — verifica: `test_openapi_sync` verde, `npm run build`.
+- [x] 9. `stats/period.ts` con test (scorciatoie, mese scorso a gennaio, intervalli invalidi) — verifica: `npm run test`.
+- [x] 10. `StatsScreen` + `stats/charts.tsx` + voce e rotta in `AdminApp`; test di schermata con `vi.mock` di `api.staff` (schede, cambio periodo, stato vuoto, errore, sezione clienti insufficiente, download CSV) — verifica: `npm run lint && npm run test`.
+- [x] 11. Informativa (`PrivacyPage`), `domain.md`, `CLAUDE.md` — verifica: rilettura incrociata con l'ADR.
+- [x] 12. Prova nell'app vera con dati di esempio su tablet e desktop: periodi, grafici, tabelle dei valori da tastiera, contrasto, CSV aperto in un foglio di calcolo; `impeccable audit` sulla schermata — verifica: schermate allegate alla PR.
+
+### Note di realizzazione
+- La tabella dei valori e il riassunto `role="img"` sostituiscono il suggerimento da tastiera; al passaggio del mouse una riga sopra il grafico mostra il valore della colonna.
+- Il periodo di un giorno solo non mostra l'andamento (una colonna non dice nulla): restano schede e orari.
+- Sotto i 900 px la navigazione della gestione va su una riga propria della barra dello staff (solo CSS di `admin.css`, con `:has`): con quattro voci non entrava più.
+- `conftest.py` legge `TEST_DATABASE_NAME` (default invariato), per lanciare i test da più worktree senza cancellarsi il DB a vicenda.
 
 ## Test e verifica
 | Criterio dell'intent | Evidenza |

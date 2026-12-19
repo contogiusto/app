@@ -240,7 +240,7 @@ function Report({ data, period }: { data: Stats; period: Period }) {
                 format={euro}
                 seriesLabel="Periodo scelto"
                 compareLabel="Periodo precedente"
-                labelEvery={Math.max(1, Math.ceil(data.daily.length / 8))}
+                labelEvery={Math.max(1, Math.ceil(data.daily.length / 6))}
                 tableCaption="Incassato per giorno"
                 columnHeader="Giorno"
               />

@@ -45,6 +45,14 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
           compaiono anche nel tuo storico.
         </p>
 
+        <p>
+          <strong>Statistiche del ristorante:</strong> il ristorante vede anche statistiche sui
+          clienti registrati che hanno pagato nel locale, solo <em>aggregate e anonime</em>: quanti
+          sono, quanti sono nuovi o tornano, visite e spesa medie, e la città se l’hai indicata.
+          Non vede mai i dati di un singolo cliente in queste statistiche, e i gruppi con meno di 5
+          persone (per esempio una città con pochi clienti) non vengono mostrati da soli.
+        </p>
+
         <h2>Quali dati raccogliamo</h2>
         <ul>
           <li>Email, nome e cognome, e la città (solo se la indichi: è facoltativa).</li>
@@ -70,7 +78,8 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
         <h2>Perché li usiamo</h2>
         <p>
           Per creare e gestire il tuo account, per mostrarti lo storico dei tuoi pagamenti e per
-          farti recuperare la password. Non usiamo i dati per pubblicità, profilazione o invio di
+          farti recuperare la password, e per calcolare le statistiche aggregate e anonime che
+          ciascun ristorante vede sui propri incassi. Non usiamo i dati per pubblicità, profilazione o invio di
           messaggi promozionali, e non li vendiamo. Base giuridica: l’esecuzione del servizio che
           richiedi quando crei e usi l’account.
         </p>

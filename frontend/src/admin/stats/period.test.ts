@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { showLabel } from './axis'
 import {
   MAX_DAYS,
   change,
@@ -85,5 +86,16 @@ describe('variazione', () => {
     expect(change(15000, 10000)).toBe(50)
     expect(change(5000, 15000)).toBe(-67)
     expect(change(5000, 0)).toBeNull()
+  })
+})
+
+describe('etichette dell’asse', () => {
+  it('ogni N colonne e l’ultima solo se lontana dalla precedente', () => {
+    const shown = (total: number, every: number) =>
+      Array.from({ length: total }, (_, i) => i).filter((i) => showLabel(i, total, every))
+    expect(shown(30, 5)).toEqual([0, 5, 10, 15, 20, 25, 29])
+    expect(shown(27, 5)).toEqual([0, 5, 10, 15, 20, 25])
+    expect(shown(31, 5)).toEqual([0, 5, 10, 15, 20, 25, 30])
+    expect(shown(29, 5)).toEqual([0, 5, 10, 15, 20, 25, 28])
   })
 })
