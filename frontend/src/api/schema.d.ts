@@ -1092,6 +1092,11 @@ export interface components {
         };
         /** OrderItemOut */
         OrderItemOut: {
+            /**
+             * Extra
+             * @default false
+             */
+            extra: boolean;
             /** Id */
             id: number;
             /** Line Total */
@@ -1112,6 +1117,12 @@ export interface components {
         };
         /** OrderListOut */
         OrderListOut: {
+            /** Extras Remaining */
+            extras_remaining: string;
+            /** Extras Total */
+            extras_total: string;
+            /** Initial Total */
+            initial_total: string;
             /** Items */
             items: components["schemas"]["OrderItemOut"][];
             /** Total */
@@ -1211,6 +1222,11 @@ export interface components {
         PublicOrderItemOut: {
             /** Category */
             category: string;
+            /**
+             * Extra
+             * @default false
+             */
+            extra: boolean;
             /** Id */
             id: number;
             /** Line Total */
@@ -1234,6 +1250,11 @@ export interface components {
             /** Customer Nickname */
             customer_nickname: string;
             method: components["schemas"]["PaymentMethod"];
+            /**
+             * People
+             * @default 1
+             */
+            people: number;
             status: components["schemas"]["PaymentStatus"];
         };
         /** PublicRestaurantOut */
@@ -1247,8 +1268,23 @@ export interface components {
         PublicSessionOut: {
             /** Coperti */
             coperti: number;
+            /**
+             * Extras Remaining
+             * @default 0.00
+             */
+            extras_remaining: string;
+            /**
+             * Extras Total
+             * @default 0.00
+             */
+            extras_total: string;
             /** Id */
             id: number;
+            /**
+             * Initial Total
+             * @default 0.00
+             */
+            initial_total: string;
             /** Items */
             items: components["schemas"]["PublicOrderItemOut"][];
             /** Next Share */
@@ -1286,6 +1322,11 @@ export interface components {
         QuoteOut: {
             /** Amount */
             amount: string;
+            /**
+             * Extras Amount
+             * @default 0.00
+             */
+            extras_amount: string;
             /** Parts */
             parts: number;
             /** People Left */

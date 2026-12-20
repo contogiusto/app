@@ -181,24 +181,64 @@ def test_rimuovi_ordine_di_un_altra_sessione_404(
     assert r.status_code == 404
 
 
-def test_con_pagamenti_gli_ordini_sono_bloccati(client, db, sessione, margherita, auth_header):
+def _pagamento(db, sessione, importo="2.00", modo=PaymentMode.ROMANA):
+    p = Payment(
+        session_id=sessione.id,
+        amount=Decimal(importo),
+        mode=modo,
+        method=PaymentMethod.CASH,
+        status=PaymentStatus.CASH,
+        customer_nickname="Mario",
+    )
+    db.add(p)
+    db.flush()
+    return p
+
+
+def test_dopo_un_pagamento_gli_ordini_diventano_extra(
+    client, db, sessione, margherita, auth_header
+):
+    h = auth_header(UserRole.WAITER)
+    iniziale = _ordina(client, sessione, margherita, header=h).json()
+    assert iniziale["extra"] is False
+    _pagamento(db, sessione)
+    r = _ordina(client, sessione, margherita, 2, header=h)
+    assert r.status_code == 201
+    assert r.json()["extra"] is True
+    elenco = client.get(f"/api/sessions/{sessione.id}/orders", headers=h).json()
+    assert [i["extra"] for i in elenco["items"]] == [False, True]
+    assert (elenco["total"], elenco["initial_total"]) == ("25.50", "8.50")
+    assert (elenco["extras_total"], elenco["extras_remaining"]) == ("17.00", "17.00")
+
+
+def test_con_pagamenti_la_comanda_iniziale_non_si_rimuove(
+    client, db, sessione, margherita, auth_header
+):
     h = auth_header(UserRole.WAITER)
     item = _ordina(client, sessione, margherita, header=h).json()
-    db.add(
-        Payment(
-            session_id=sessione.id,
-            amount=Decimal("2.00"),
-            mode=PaymentMode.ROMANA,
-            method=PaymentMethod.CASH,
-            status=PaymentStatus.CASH,
-            customer_nickname="Mario",
-        )
-    )
-    db.flush()
-    assert _ordina(client, sessione, margherita, header=h).status_code == 409
+    _pagamento(db, sessione)
     r = client.delete(f"/api/sessions/{sessione.id}/orders/{item['id']}", headers=h)
     assert r.status_code == 409
     assert "pagamenti" in r.json()["detail"]
+
+
+def test_extra_non_pagato_si_rimuove_pagato_no(client, db, sessione, margherita, auth_header):
+    h = auth_header(UserRole.WAITER)
+    _ordina(client, sessione, margherita, header=h)
+    _pagamento(db, sessione)
+    libero = _ordina(client, sessione, margherita, header=h).json()
+    pagato = _ordina(client, sessione, margherita, 2, header=h).json()
+    p = _pagamento(db, sessione, "8.50", PaymentMode.OWN)
+    p.people = 0
+    db.add(PaymentItem(payment_id=p.id, order_item_id=pagato["id"], quantity=1))
+    db.flush()
+
+    r = client.delete(f"/api/sessions/{sessione.id}/orders/{pagato['id']}", headers=h)
+    assert (r.status_code, r.json()["detail"]) == (409, "La voce è già stata pagata")
+    r = client.delete(f"/api/sessions/{sessione.id}/orders/{libero['id']}", headers=h)
+    assert r.status_code == 204
+    elenco = client.get(f"/api/sessions/{sessione.id}/orders", headers=h).json()
+    assert elenco["extras_remaining"] == "8.50"  # 2 × 8.50 − 1 pagata
 
 
 def test_voce_gia_pagata_non_si_rimuove(client, db, sessione, margherita, auth_header):

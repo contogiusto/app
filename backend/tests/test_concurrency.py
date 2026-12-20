@@ -243,3 +243,146 @@ def test_propri_piatti_e_romana_in_parallelo_mai_piatti_dopo_la_romana(dati_comm
     assert "ROMANA" in modi
     # Il lock mette in fila i pagamenti: nessun OWN viene registrato dopo la prima romana.
     assert "OWN" not in modi[modi.index("ROMANA") :]
+
+
+def test_extra_e_ultima_quota_in_parallelo_mai_extra_non_pagati(dati_committati):
+    # ADR 0005: un extra arriva prima dell'ultima quota (e lei lo paga) o dopo (e trova il
+    # tavolo chiuso). Senza il lock sugli ordini un extra potrebbe restare non pagato a tavolo
+    # chiuso.
+    tavolo_id, sessione_id, riga_id = dati_committati(coperti=2, quantita=1, prezzo="10.00")
+    header = _header_staff(sessione_id)
+    with SessionLocal() as db:
+        piatto_id = db.get(OrderItem, riga_id).menu_item_id
+    primo = _paga(tavolo_id, {"method": "ONLINE", "customer_nickname": "A", "mode": "ROMANA"})
+    assert primo.status_code == 201
+
+    def _colpo(i):
+        if i % 3 == 0:
+            return _paga(
+                tavolo_id, {"method": "ONLINE", "customer_nickname": f"P{i}", "mode": "ROMANA"}
+            )
+        with TestClient(app) as client:
+            return client.post(
+                f"/api/sessions/{sessione_id}/orders",
+                json={"menu_item_id": piatto_id, "quantity": 1},
+                headers=header,
+            )
+
+    risposte = _in_parallelo(9, _colpo)
+
+    assert all(r.status_code in (201, 409) for r in risposte)
+    with SessionLocal() as db:
+        assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
+        voci = db.query(OrderItem).filter(OrderItem.session_id == sessione_id).all()
+        totale = sum((v.unit_price * v.quantity for v in voci), Decimal("0.00"))
+        pagato = sum(
+            (p.amount for p in db.query(Payment).filter(Payment.session_id == sessione_id)),
+            Decimal("0.00"),
+        )
+        assert pagato == totale  # ogni extra accettato è stato pagato
+
+
+def _tavolo_con_un_extra(dati_committati, coperti=2):
+    """Conto iniziale 10,00 per `coperti` persone, A paga una quota alla romana, poi il
+    cameriere aggiunge un caffè extra da 1,50. Dà tavolo, sessione, voce extra e header staff."""
+    tavolo_id, sessione_id, _ = dati_committati(coperti=coperti, quantita=1, prezzo="10.00")
+    header = _header_staff(sessione_id)
+    primo = _paga(tavolo_id, {"method": "ONLINE", "customer_nickname": "A", "mode": "ROMANA"})
+    assert primo.status_code == 201
+    with SessionLocal() as db:
+        ristorante_id = db.get(TableSession, sessione_id).table.restaurant_id
+        caffe = MenuItem(
+            restaurant_id=ristorante_id, name="Caffè", category="X", price=Decimal("1.50")
+        )
+        db.add(caffe)
+        db.commit()
+        caffe_id = caffe.id
+    with TestClient(app) as client:
+        r = client.post(
+            f"/api/sessions/{sessione_id}/orders",
+            json={"menu_item_id": caffe_id, "quantity": 1},
+            headers=header,
+        )
+    assert r.status_code == 201 and r.json()["extra"] is True
+    return tavolo_id, sessione_id, r.json()["id"], header
+
+
+def _paga_extra(tavolo_id, extra_id, nome):
+    corpo = {
+        "method": "ONLINE",
+        "customer_nickname": nome,
+        "mode": "OWN",
+        "items": [{"order_item_id": extra_id, "quantity": 1}],
+    }
+    return _paga(tavolo_id, corpo)
+
+
+def _quantita_pagata(db, voce_id):
+    from app.models import PaymentItem
+
+    voci = db.query(PaymentItem).filter(PaymentItem.order_item_id == voce_id).all()
+    return sum(v.quantity for v in voci)
+
+
+def test_lo_stesso_extra_si_paga_una_volta_sola(dati_committati):
+    # A tavolo alla romana: tutti provano a pagare l'unico caffè extra insieme.
+    tavolo_id, _, extra_id, _ = _tavolo_con_un_extra(dati_committati, coperti=4)
+
+    risposte = _in_parallelo(5, lambda i: _paga_extra(tavolo_id, extra_id, f"P{i}"))
+
+    assert sorted(r.status_code for r in risposte) == [201, 409, 409, 409, 409]
+    with SessionLocal() as db:
+        assert _quantita_pagata(db, extra_id) == 1
+
+
+def test_extra_pagato_mentre_si_paga_l_ultima_quota(dati_committati):
+    # L'ultima quota comprende il caffè: o lo paga lei, o lo ha già pagato qualcun altro e lei
+    # paga solo la quota. Mai due volte, e il tavolo si chiude con il conto esatto.
+    tavolo_id, sessione_id, extra_id, _ = _tavolo_con_un_extra(dati_committati, coperti=2)
+
+    def _colpo(i):
+        if i % 2 == 0:
+            return _paga_extra(tavolo_id, extra_id, f"E{i}")
+        corpo = {"method": "ONLINE", "customer_nickname": f"Q{i}", "mode": "ROMANA"}
+        return _paga(tavolo_id, corpo)
+
+    risposte = _in_parallelo(6, _colpo)
+
+    assert all(r.status_code in (201, 409) for r in risposte)
+    with SessionLocal() as db:
+        assert db.get(TableSession, sessione_id).status == SessionStatus.CLOSED
+        assert _quantita_pagata(db, extra_id) == 1
+        pagato = sum(
+            (p.amount for p in db.query(Payment).filter(Payment.session_id == sessione_id)),
+            Decimal("0.00"),
+        )
+        assert pagato == Decimal("11.50")
+
+
+def test_extra_tolto_mentre_qualcuno_lo_paga(dati_committati):
+    # O il cameriere lo toglie prima (e il pagamento non lo trova), o qualcuno lo paga prima
+    # (e la rimozione riceve 409): mai un extra pagato e sparito, mai tolto e pagato.
+    # Controlla l'invariante; a differenza degli altri non è garantito che fallisca senza lock
+    # (la finestra è stretta e la chiave esterna di payment_item fa da rete).
+    tavolo_id, sessione_id, extra_id, header = _tavolo_con_un_extra(dati_committati, coperti=4)
+
+    def _colpo(i):
+        if i == 0:
+            with TestClient(app) as client:
+                return client.delete(
+                    f"/api/sessions/{sessione_id}/orders/{extra_id}", headers=header
+                )
+        return _paga_extra(tavolo_id, extra_id, f"P{i}")
+
+    risposte = _in_parallelo(5, _colpo)
+
+    rimozione, pagamenti = risposte[0], risposte[1:]
+    assert all(r.status_code in (201, 404, 409) for r in pagamenti)
+    pagati = [r for r in pagamenti if r.status_code == 201]
+    with SessionLocal() as db:
+        esiste = db.get(OrderItem, extra_id) is not None
+        if rimozione.status_code == 204:
+            assert not esiste and not pagati
+        else:
+            assert rimozione.status_code == 409
+            assert esiste and len(pagati) == 1 and _quantita_pagata(db, extra_id) == 1

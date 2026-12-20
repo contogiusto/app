@@ -11,7 +11,17 @@ import { useMenu, useRefresh } from './queries'
 const ALL = 'Tutti'
 
 /** Scheda laterale con il menu: si sceglie la quantità e si aggiunge alla comanda, anche più volte. */
-export function MenuPicker({ sessionId, onClose }: { sessionId: number; onClose: () => void }) {
+export function MenuPicker({
+  sessionId,
+  extra = false,
+  onClose,
+}: {
+  sessionId: number
+  /** Ci sono già pagamenti: i piatti aggiunti sono extra (ADR 0005). */
+  extra?: boolean
+  onClose: () => void
+}) {
+  const title = extra ? 'Aggiungi agli extra' : 'Aggiungi alla comanda'
   const menu = useMenu()
   const refresh = useRefresh()
   const [category, setCategory] = useState(ALL)
@@ -33,7 +43,7 @@ export function MenuPicker({ sessionId, onClose }: { sessionId: number; onClose:
   const shown = groups.filter((g) => category === ALL || g.category === category)
 
   return (
-    <Overlay label="Aggiungi alla comanda" placement="right" onClose={onClose}>
+    <Overlay label={title} placement="right" onClose={onClose}>
       <div
         style={{
           padding: '18px 20px',
@@ -44,7 +54,7 @@ export function MenuPicker({ sessionId, onClose }: { sessionId: number; onClose:
         }}
       >
         <h3 className="display" style={{ fontSize: 18 }}>
-          Aggiungi alla comanda
+          {title}
         </h3>
         <button
           type="button"
@@ -122,7 +132,7 @@ export function MenuPicker({ sessionId, onClose }: { sessionId: number; onClose:
                   type="button"
                   className="btn"
                   style={{ padding: '8px 14px', fontSize: 13 }}
-                  aria-label={`Aggiungi alla comanda: ${item.name}`}
+                  aria-label={`${title}: ${item.name}`}
                   disabled={add.isPending}
                   onClick={() => add.mutate({ item, quantity })}
                 >
