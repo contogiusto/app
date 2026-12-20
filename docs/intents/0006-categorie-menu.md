@@ -1,9 +1,9 @@
 # 0006 — Categorie del menù gestite dal ristoratore
 
-- **Stato:** in corso
+- **Stato:** completato
 - **Data:** 2026-12-19
 - **Design:** [docs/design/0006-categorie-menu.md](../design/0006-categorie-menu.md)
-- **PR:** (link, a lavoro finito)
+- **PR:** [#37](https://github.com/contogiusto/app/pull/37)
 
 ## Problema
 Oggi la categoria di un piatto è testo libero (`menu_item.category`): nella finestra del piatto c'è un campo con suggerimenti presi dalle sei categorie del prototipo e da quelle già usate. Il ristoratore non può preparare le sue categorie (Antipasti, Primi, Pizze, Bevande…) prima di inserire i piatti, né deciderne l'ordine; un errore di battitura ("Bevande " o "bevande") crea una categoria nuova senza accorgersene, e l'ordine in cui le categorie compaiono è fisso (quelle del prototipo prima, le altre in ordine alfabetico).
