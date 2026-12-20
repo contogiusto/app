@@ -229,6 +229,7 @@ export function Hub({
   me,
   mine,
   account,
+  notice,
   onLogout,
   onPay,
   onChooseSplit,
@@ -240,6 +241,8 @@ export function Hub({
   mine: Pick<MyPayment, 'amount' | 'method'> | null
   /** C'è un account collegato (il nome è quello dell'account). */
   account: boolean
+  /** Avviso da mostrare sopra la quota (es. il tavolo è appena passato alla romana). */
+  notice?: string | null
   onLogout: () => void
   onPay: () => void
   onChooseSplit: () => void
@@ -271,6 +274,7 @@ export function Hub({
       />
       <Body>
         {account && <AccountNote name={me} onLogout={onLogout} />}
+        {notice && <WarnNote role="status">{notice}</WarnNote>}
         <section className="card pop" style={{ padding: 18, marginBottom: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
             <span className="eyebrow">Pagamento del tavolo</span>
@@ -363,6 +367,7 @@ export function Hub({
             <QuotaAction
               total={total}
               parts={session.parts}
+              locked={session.romana_locked}
               canPayShare={share !== null}
               hasFreeItems={hasFreeItems}
               onPay={onPay}
@@ -403,6 +408,7 @@ export function Hub({
 function QuotaAction({
   total,
   parts,
+  locked,
   canPayShare,
   hasFreeItems,
   onPay,
@@ -411,6 +417,8 @@ function QuotaAction({
 }: {
   total: number
   parts: number
+  /** Qualcuno ha già pagato alla romana: si paga solo così (lo impone anche il server). */
+  locked: boolean
   canPayShare: boolean
   hasFreeItems: boolean
   onPay: () => void
@@ -428,24 +436,149 @@ function QuotaAction({
   return (
     <>
       {note(
-        <>
-          Totale <Money cents={total} /> diviso in {parts} parti
-        </>,
+        locked ? (
+          <>
+            Al tavolo si paga alla romana: totale <Money cents={total} /> diviso in {parts} parti
+          </>
+        ) : (
+          <>
+            Totale <Money cents={total} /> diviso in {parts} parti
+          </>
+        ),
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button type="button" className="btn btn--block btn--lg" onClick={onPay}>
           Paga la tua quota <Icon name="arrow" size={18} />
         </button>
-        <button type="button" className="btn btn--ghost btn--block" onClick={onChooseSplit}>
-          <Icon name="split" size={18} /> Dividi per un altro numero
-        </button>
-        {hasFreeItems && (
+        {!locked && (
+          <button type="button" className="btn btn--ghost btn--block" onClick={onChooseSplit}>
+            <Icon name="split" size={18} /> Dividi per un altro numero
+          </button>
+        )}
+        {!locked && hasFreeItems && (
           <button type="button" className="btn btn--ghost btn--block" onClick={onChooseOwn}>
             <Icon name="receipt" size={18} /> Scegli i tuoi piatti
           </button>
         )}
       </div>
     </>
+  )
+}
+
+// ============ ALLA ROMANA: AVVISO E PIÙ QUOTE ============
+
+/** Riquadro di avviso (tinta "warn" del tema). */
+function WarnNote({ children, role }: { children: ReactNode; role?: 'status' }) {
+  return (
+    <div
+      role={role}
+      className="pop"
+      style={{
+        padding: '12px 14px',
+        marginBottom: 14,
+        borderRadius: 'var(--r-md)',
+        background: 'var(--warn-tint)',
+        color: 'var(--warn-deep)',
+        fontSize: 13.5,
+        lineHeight: 1.45,
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Prima del primo pagamento alla romana: chi vuole pagare i propri piatti deve farlo prima. */
+function RomanaWarning({ confirmed, onChange }: { confirmed: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <WarnNote>
+      <p style={{ fontWeight: 700, marginBottom: 4 }}>Da qui in poi si paga alla romana</p>
+      <p style={{ marginBottom: 10 }}>
+        Chi vuole pagare solo i propri piatti deve farlo prima di te. Pagando alla romana, da questo
+        momento tutti al tavolo pagheranno alla romana.
+      </p>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600, minHeight: 44, cursor: 'pointer' }}>
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(e) => onChange(e.target.checked)}
+          style={{ width: 20, height: 20, accentColor: 'var(--accent)', flexShrink: 0 }}
+        />
+        Ho capito, pago alla romana
+      </label>
+    </WarnNote>
+  )
+}
+
+/** Quante quote paga questa persona (per sé e per altri), da 1 alle persone che mancano. */
+function SharesRow({ shares, max, onChange }: { shares: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+      <span className="eyebrow">Quote</span>
+      <Stepper label="quote" value={shares} min={1} max={max} onChange={onChange} />
+    </div>
+  )
+}
+
+const sharesText = (shares: number) =>
+  shares === 1
+    ? 'Paghi la tua quota.'
+    : `Paghi ${shares} quote: per te e per ${shares === 2 ? 'un’altra persona' : `altre ${shares - 1} persone`}.`
+
+export function RomanaSelect({
+  tableId,
+  token,
+  peopleLeft,
+  locked,
+  onBack,
+  onContinue,
+}: {
+  tableId: number
+  token: string
+  /** Persone che mancano: il massimo di quote pagabili insieme. */
+  peopleLeft: number
+  /** Il tavolo è già alla romana: niente avviso. */
+  locked: boolean
+  onBack: () => void
+  onContinue: (shares: number, cents: number) => void
+}) {
+  const [shares, setShares] = useState(1)
+  const [confirmed, setConfirmed] = useState(locked)
+  const wanted = Math.min(shares, peopleLeft)
+  const quote = useQuery({
+    queryKey: ['quote', tableId, 'ROMANA', wanted],
+    queryFn: ({ signal }) => api.table.quote(tableId, token, 'ROMANA', undefined, wanted, signal),
+    placeholderData: (previous) => previous,
+    retry: false,
+  })
+  const amount = quote.data?.shares === wanted ? parseMoney(quote.data.amount) : null
+  const ready = amount !== null && (locked || confirmed)
+  return (
+    <Screen>
+      <Head title="Alla romana" sub="Il conto diviso in parti uguali." onBack={onBack} />
+      <Body>
+        {!locked && <RomanaWarning confirmed={confirmed} onChange={setConfirmed} />}
+        <section className="card card--hero pop" style={{ padding: 22, overflow: 'clip' }}>
+          <span className="eyebrow">{wanted === 1 ? 'La tua quota' : `${wanted} quote`}</span>
+          <div className="display tnum" style={{ fontSize: 48, lineHeight: 1.1, margin: '8px 0 6px' }}>
+            {amount === null ? <span style={{ fontSize: 18 }}>—</span> : <Money cents={amount} />}
+          </div>
+          <p style={{ fontSize: 13, color: 'var(--text-2)' }}>{sharesText(wanted)}</p>
+          {peopleLeft > 1 && <SharesRow shares={wanted} max={peopleLeft} onChange={setShares} />}
+          <ErrorNote message={quote.error ? quote.error.message : null} />
+        </section>
+      </Body>
+      <Footer>
+        <button
+          type="button"
+          className="btn btn--block btn--lg"
+          disabled={!ready}
+          onClick={() => ready && amount !== null && onContinue(wanted, amount)}
+        >
+          Continua <Icon name="arrow" size={18} />
+        </button>
+      </Footer>
+    </Screen>
   )
 }
 
@@ -465,17 +598,24 @@ export function SplitSelect({
   peoplePaid: number
   initialParts: number
   onBack: () => void
-  onContinue: (parts: number, cents: number) => void
+  onContinue: (parts: number, shares: number, cents: number) => void
 }) {
   const [parts, setParts] = useState(initialParts)
+  const [shares, setShares] = useState(1)
+  const [confirmed, setConfirmed] = useState(false)
+  // Con meno parti si possono pagare meno quote: il valore mostrato resta sempre valido.
+  const maxShares = parts - peoplePaid
+  const wanted = Math.min(shares, maxShares)
   // La quota la calcola il server: qui si chiede soltanto.
   const quote = useQuery({
-    queryKey: ['quote', tableId, parts],
-    queryFn: ({ signal }) => api.table.quote(tableId, token, 'SPLIT', parts, signal),
+    queryKey: ['quote', tableId, 'SPLIT', parts, wanted],
+    queryFn: ({ signal }) => api.table.quote(tableId, token, 'SPLIT', parts, wanted, signal),
     placeholderData: (previous) => previous,
     retry: false,
   })
-  const amount = quote.data?.parts === parts ? parseMoney(quote.data.amount) : null
+  const amount =
+    quote.data?.parts === parts && quote.data.shares === wanted ? parseMoney(quote.data.amount) : null
+  const ready = amount !== null && confirmed
   return (
     <Screen>
       <Head
@@ -484,6 +624,7 @@ export function SplitSelect({
         onBack={onBack}
       />
       <Body>
+        <RomanaWarning confirmed={confirmed} onChange={setConfirmed} />
         {/* overflow: clip — con "hidden" il focus dei pulsanti può far scorrere la scheda di lato */}
         <section className="card card--hero pop" style={{ padding: 22, overflow: 'clip' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -496,8 +637,10 @@ export function SplitSelect({
           <p style={{ fontSize: 13, color: 'var(--text-2)' }}>
             {peoplePaid > 0
               ? `Hanno già pagato ${peoplePaid} ${peoplePaid === 1 ? 'persona' : 'persone'}: questa è la tua parte del residuo.`
-              : 'Questa è la tua parte del conto.'}
+              : 'Questa è la tua parte del conto.'}{' '}
+            {wanted > 1 && sharesText(wanted)}
           </p>
+          {maxShares > 1 && <SharesRow shares={wanted} max={maxShares} onChange={setShares} />}
           <ErrorNote message={quote.error ? quote.error.message : null} />
         </section>
         <p style={{ fontSize: 12.5, color: 'var(--text-3)', textAlign: 'center', marginTop: 16, lineHeight: 1.5 }}>
@@ -508,8 +651,8 @@ export function SplitSelect({
         <button
           type="button"
           className="btn btn--block btn--lg"
-          disabled={amount === null}
-          onClick={() => amount !== null && onContinue(parts, amount)}
+          disabled={!ready}
+          onClick={() => ready && amount !== null && onContinue(parts, wanted, amount)}
         >
           Continua <Icon name="arrow" size={18} />
         </button>

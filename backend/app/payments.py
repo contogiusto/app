@@ -96,6 +96,28 @@ def quota_romana(residuo: Decimal, mancanti: int) -> Decimal:
     return quota if quota > 0 else residuo
 
 
+def importo_quote(residuo: Decimal, mancanti: int, quote: int) -> Decimal:
+    """Chi paga `quote` quote alla romana: quote × quota; con tutte le quote mancanti (o una quota
+    sotto il centesimo) l'intero residuo, così l'ultima quota copre sempre il resto."""
+    if quote >= mancanti:
+        return residuo
+    quota = quota_romana(residuo, mancanti)
+    return residuo if quota == residuo else quota * quote
+
+
+def romana_vincolante(pagamenti: list[Payment]) -> bool:
+    """Dal primo pagamento alla romana (o dividi per X) tutto il tavolo paga alla romana
+    (ADR 0004). Conta anche un contante non ancora confermato: la scelta è già fatta."""
+    return any(p.mode in (PaymentMode.ROMANA, PaymentMode.SPLIT) for p in pagamenti)
+
+
+def _quote_valide(quote: int | None, mancanti: int) -> int:
+    quote = 1 if quote is None else quote
+    if not 1 <= quote <= mancanti:
+        raise Invalid(f"Puoi pagare da 1 a {mancanti} quote")
+    return quote
+
+
 def _residuo(db: Session, session: TableSession, pagamenti: list[Payment]) -> Decimal:
     totale = totale_sessione(db, session.id)
     if totale <= 0:
@@ -120,9 +142,14 @@ def _parti_per_split(pagamenti: list[Payment], split_count: int | None) -> int:
 
 
 def anteprima_quota(
-    db: Session, session: TableSession, mode: PaymentMode, split_count: int | None
-) -> tuple[Decimal, int, int]:
-    """Quota di chi sceglie ROMANA o SPLIT ora: (importo, parti, persone che mancano)."""
+    db: Session,
+    session: TableSession,
+    mode: PaymentMode,
+    split_count: int | None,
+    quote: int | None = None,
+) -> tuple[Decimal, int, int, int]:
+    """Quanto paga ora chi sceglie ROMANA o SPLIT per `quote` quote:
+    (importo, parti, persone che mancano, quote)."""
     pagamenti = _pagamenti(db, session.id)
     if mode == PaymentMode.ROMANA:
         parti = parti_effettive(session)
@@ -131,7 +158,9 @@ def anteprima_quota(
     else:
         raise Invalid("L'anteprima vale solo per alla romana e dividi per")
     mancanti = persone_mancanti(session, pagamenti, parti)
-    return quota_romana(_residuo(db, session, pagamenti), mancanti), parti, mancanti
+    quote = _quote_valide(quote, mancanti)
+    residuo = _residuo(db, session, pagamenti)
+    return importo_quote(residuo, mancanti, quote), parti, mancanti, quote
 
 
 def _voci_own(
@@ -201,12 +230,15 @@ def crea_pagamento(
     *,
     mode: PaymentMode | None = None,
     split_count: int | None = None,
+    shares: int | None = None,
     expected_amount: Decimal | None = None,
 ) -> Payment:
     """`customer_id`: l'account di chi paga, se è loggato (altrimenti è un ospite).
 
     Il modo è del pagamento (ADR 0003); senza `mode` vale quello del tavolo, se c'è (frontend
     vecchio). `expected_amount`: la cifra che il cliente ha visto; se è cambiata → 409.
+    Dal primo pagamento alla romana il tavolo paga solo alla romana (ADR 0004); `shares`: quante
+    quote paga questa persona (contano come altrettante persone).
     """
     session = _sessione_aperta(db, session_id)
     mode = mode or session.payment_mode
@@ -217,9 +249,17 @@ def crea_pagamento(
 
     pagamenti = _pagamenti(db, session_id)
     residuo = _residuo(db, session, pagamenti)
+    vincolato = romana_vincolante(pagamenti)
     voci: list[tuple[OrderItem, int]] = []
     parti: int | None = None
+    persone = 1
     if mode == PaymentMode.OWN:
+        if shares not in (None, 1):
+            raise Invalid("Le quote valgono solo alla romana")
+        if vincolato:
+            raise Conflict(
+                "Al tavolo si paga alla romana: non si possono più pagare solo i propri piatti"
+            )
         voci = _voci_own(db, session, selezione or [])
         importo = sum((item.unit_price * qty for item, qty in voci), Decimal("0.00"))
         if importo > residuo:
@@ -227,9 +267,13 @@ def crea_pagamento(
     else:
         if mode == PaymentMode.SPLIT:
             parti = _parti_per_split(pagamenti, split_count)
+            if vincolato and parti != parti_effettive(session):
+                raise Conflict(f"Al tavolo si paga alla romana in {parti_effettive(session)} parti")
         else:
             parti = parti_effettive(session)
-        importo = quota_romana(residuo, persone_mancanti(session, pagamenti, parti))
+        mancanti = persone_mancanti(session, pagamenti, parti)
+        persone = _quote_valide(shares, mancanti)
+        importo = importo_quote(residuo, mancanti, persone)
 
     if expected_amount is not None and expected_amount != importo:
         raise Conflict(f"Il conto è cambiato: ora paghi {importo}")
@@ -247,6 +291,7 @@ def crea_pagamento(
         status=PaymentStatus.COMPLETED if method == PaymentMethod.ONLINE else PaymentStatus.CASH,
         nickname=nickname,
         customer_id=customer_id,
+        people=persone,
     )
 
 

@@ -370,18 +370,23 @@ export const api = {
         signal,
       }),
 
-    /** Quota che pagherebbe ora chi sceglie `mode` (la calcola il server: il frontend non rifà i conti). */
+    /** Quanto pagherebbe ora chi sceglie `mode` per `shares` quote (lo calcola il server: il frontend non rifà i conti). */
     quote: (
       tableId: number,
       token: string,
       mode: 'ROMANA' | 'SPLIT',
       parts?: number,
+      shares?: number,
       signal?: AbortSignal,
-    ) =>
-      request<Quote>(
-        `/api/public/tables/${tableId}/quote?mode=${mode}${parts === undefined ? '' : `&parts=${parts}`}`,
-        { headers: tableToken(token), signal },
-      ),
+    ) => {
+      const query = new URLSearchParams({ mode })
+      if (parts !== undefined) query.set('parts', String(parts))
+      if (shares !== undefined) query.set('shares', String(shares))
+      return request<Quote>(`/api/public/tables/${tableId}/quote?${query}`, {
+        headers: tableToken(token),
+        signal,
+      })
+    },
 
     /** Con un cliente collegato il pagamento finisce nel suo storico; senza, si paga da ospite. */
     pay: (tableId: number, token: string, payment: PaymentIn) =>

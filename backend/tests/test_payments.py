@@ -11,6 +11,7 @@ from app.models import (
     TableSession,
     UserRole,
 )
+from app.payments import importo_quote
 
 
 @pytest.fixture
@@ -318,17 +319,15 @@ def test_modo_nel_pagamento_senza_modalita_del_tavolo(client, db, sessione, piat
 
 
 def test_scenario_misto_quattro_coperti(client, db, nuova_sessione, piatto, waiter):
+    # I propri piatti si pagano prima della romana (ADR 0004).
     s = nuova_sessione(4)
     piatto_a = _ordina(db, s, piatto, 3, prezzo="10.00")  # 30
     _ordina(db, s, piatto, 7, prezzo="10.00")  # +70 = 100
-    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "25.00"
     voci = [{"order_item_id": piatto_a.id, "quantity": 3}]
     assert _paga_modo(client, s, waiter, "OWN", items=voci).json()["amount"] == "30.00"
-    # residuo 45, persone mancanti 4 - 2 = 2
-    r = _paga_modo(client, s, waiter, "ROMANA")
-    assert r.json()["amount"] == "22.50"
-    r = _paga_modo(client, s, waiter, "ROMANA")  # una sola mancante: copre il resto
-    assert r.json()["amount"] == "22.50"
+    # residuo 70, persone mancanti 4 - 1 = 3
+    importi = [_paga_modo(client, s, waiter, "ROMANA").json()["amount"] for _ in "ABC"]
+    assert importi == ["23.33", "23.33", "23.34"]  # l'ultimo copre il resto
     assert _stato(client, s, waiter) == "CLOSED"
 
 
@@ -350,15 +349,6 @@ def test_dividi_per_x_il_resto_va_all_ultimo(client, db, nuova_sessione, piatto,
         _paga_modo(client, s, waiter, "SPLIT", split_count=3).json()["amount"] for _ in "ABC"
     ]
     assert importi == ["3.33", "3.33", "3.34"]
-
-
-def test_dividi_per_x_si_puo_cambiare_dopo_i_pagamenti(client, db, nuova_sessione, piatto, waiter):
-    s = nuova_sessione(10)
-    _ordina(db, s, piatto, 10)  # 100.00
-    _paga_modo(client, s, waiter, "SPLIT", split_count=4)  # 25
-    r = _paga_modo(client, s, waiter, "SPLIT", split_count=2)  # 75 residui, 1 mancante: 75
-    assert r.json()["amount"] == "75.00"
-    assert _stato(client, s, waiter) == "CLOSED"
 
 
 def test_dividi_per_x_non_valido(client, db, nuova_sessione, piatto, waiter):
@@ -384,7 +374,7 @@ def test_dividi_per_x_non_valido(client, db, nuova_sessione, piatto, waiter):
 def test_own_non_supera_il_residuo(client, db, nuova_sessione, piatto, waiter):
     s = nuova_sessione(2)
     item = _ordina(db, s, piatto, 2)  # 20.00
-    _paga_modo(client, s, waiter, "SPLIT", split_count=3)  # 6.66 pagati; residuo 13.34
+    _cassa(client, s, waiter, amount="15.00")  # residuo 5.00
     voci = [{"order_item_id": item.id, "quantity": 2}]
     r = _paga_modo(client, s, waiter, "OWN", items=voci)
     assert r.status_code == 409
@@ -510,3 +500,127 @@ def test_cassa_persone_non_oltre_quelle_che_mancano(client, db, nuova_sessione, 
     assert r.status_code == 422
     assert "Manca 1 persona" in r.json()["detail"]
     assert _cassa(client, s, waiter, amount="10.00", people=1).status_code == 201
+
+
+# --- romana vincolante e più quote (intent 0007, ADR 0004) ---------------------------------
+
+
+@pytest.mark.parametrize("primo", [{"mode": "ROMANA"}, {"mode": "SPLIT", "split_count": 3}])
+def test_dopo_la_romana_niente_propri_piatti(client, db, nuova_sessione, piatto, waiter, primo):
+    s = nuova_sessione(4)
+    item = _ordina(db, s, piatto, 4)
+    modo = primo.pop("mode")
+    assert _paga_modo(client, s, waiter, modo, metodo="CASH", **primo).status_code == 201
+    r = _paga_modo(client, s, waiter, "OWN", items=[{"order_item_id": item.id, "quantity": 1}])
+    assert r.status_code == 409
+    assert "alla romana" in r.json()["detail"]
+
+
+def test_propri_piatti_prima_della_romana_valgono(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(3)
+    item = _ordina(db, s, piatto, 3)  # 30.00
+    voci = [{"order_item_id": item.id, "quantity": 1}]
+    assert _paga_modo(client, s, waiter, "OWN", items=voci).status_code == 201
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "10.00"  # 20 / 2
+    elenco = client.get(f"/api/sessions/{s.id}/payments", headers=waiter).json()
+    assert [p["mode"] for p in elenco["items"]] == ["OWN", "ROMANA"]
+
+
+def test_dopo_la_romana_le_parti_non_cambiano(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(10)
+    _ordina(db, s, piatto, 10)  # 100.00
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=4).json()["amount"] == "25.00"
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=2)
+    assert r.status_code == 409
+    assert "4 parti" in r.json()["detail"]
+    # stesso numero di parti: è la stessa quota
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=4).json()["amount"] == "25.00"
+
+
+def test_dopo_la_romana_niente_split_diverso(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 4)
+    assert _paga_modo(client, s, waiter, "ROMANA").status_code == 201
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=2).status_code == 409
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=4).status_code == 201
+
+
+def test_la_cassa_resta_libera_dopo_la_romana(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    item = _ordina(db, s, piatto, 4)  # 40.00
+    assert _paga_modo(client, s, waiter, "ROMANA").status_code == 201
+    voci = [{"order_item_id": item.id, "quantity": 1}]
+    assert _cassa(client, s, waiter, items=voci).status_code == 201
+    assert _cassa(client, s, waiter, amount="5.00").status_code == 201
+
+
+def test_piu_quote_alla_romana(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 10)  # 100.00
+    a = _paga_modo(client, s, waiter, "ROMANA", shares=2)
+    assert (a.status_code, a.json()["amount"], a.json()["people"]) == (201, "50.00", 2)
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "25.00"
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "25.00"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_piu_quote_l_ultima_copre_il_resto(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(3)
+    _ordina(db, s, piatto, 1)  # 10.00
+    assert _paga_modo(client, s, waiter, "ROMANA", shares=2).json()["amount"] == "6.66"
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "3.34"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_tutte_le_quote_mancanti_pagano_il_residuo(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(3)
+    _ordina(db, s, piatto, 1)  # 10.00
+    assert _paga_modo(client, s, waiter, "ROMANA", shares=3).json()["amount"] == "10.00"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_piu_quote_con_dividi_per_x(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(10)
+    _ordina(db, s, piatto, 9)  # 90.00
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=3, shares=2)
+    assert (r.json()["amount"], r.json()["people"]) == ("60.00", 2)
+    assert _paga_modo(client, s, waiter, "ROMANA").json()["amount"] == "30.00"
+    assert _stato(client, s, waiter) == "CLOSED"
+
+
+def test_quote_non_valide_422(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    item = _ordina(db, s, piatto, 4)
+    for quote in (0, -1, 5):
+        r = _paga_modo(client, s, waiter, "ROMANA", shares=quote)
+        assert r.status_code == 422, quote
+    assert "da 1 a 4 quote" in _paga_modo(client, s, waiter, "ROMANA", shares=5).json()["detail"]
+    voci = [{"order_item_id": item.id, "quantity": 1}]
+    assert _paga_modo(client, s, waiter, "OWN", items=voci, shares=2).status_code == 422
+    assert _paga_modo(client, s, waiter, "SPLIT", split_count=2, shares=3).status_code == 422
+
+
+def test_piu_quote_e_cifra_attesa(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 10)
+    r = _paga_modo(client, s, waiter, "ROMANA", shares=2, expected_amount="25.00")
+    assert r.status_code == 409
+    assert "ora paghi 50.00" in r.json()["detail"]
+    ok = _paga_modo(client, s, waiter, "ROMANA", shares=2, expected_amount="50.00")
+    assert ok.status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("residuo", "mancanti", "quote", "atteso"),
+    [
+        ("100.00", 4, 1, "25.00"),
+        ("100.00", 4, 2, "50.00"),
+        ("10.00", 3, 2, "6.66"),
+        ("10.00", 3, 3, "10.00"),
+        ("10.00", 3, 5, "10.00"),
+        ("0.02", 3, 1, "0.02"),  # quota sotto il centesimo: si paga il residuo
+        ("0.02", 3, 2, "0.02"),
+    ],
+)
+def test_importo_quote(residuo, mancanti, quote, atteso):
+    assert importo_quote(Decimal(residuo), mancanti, quote) == Decimal(atteso)

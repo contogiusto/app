@@ -44,6 +44,7 @@ def crea_pagamento(
         selezione,
         mode=data.mode,
         split_count=data.split_count,
+        shares=data.shares,
         expected_amount=data.expected_amount,
     )
     db.commit()

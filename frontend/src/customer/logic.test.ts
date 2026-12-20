@@ -37,6 +37,7 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   parts: 4,
   people_paid: 0,
   people_left: 4,
+  romana_locked: false,
   ...over,
 })
 
