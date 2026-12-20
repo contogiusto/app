@@ -212,8 +212,8 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p style={{ fontSize: 14.5, lineHeight: 1.5, marginBottom: 16, color: 'var(--text-2)' }}>
           <strong>Resta:</strong> i pagamenti già fatti, ma non più collegati a te e con il nome
-          sostituito da «Cliente eliminato»: servono al ristorante per i suoi conti. Il tuo storico
-          non sarà più consultabile.
+          sostituito da «Cliente eliminato»: servono al ristorante per i suoi conti e nelle sue
+          statistiche contano come pagamenti da ospite. Il tuo storico non sarà più consultabile.
         </p>
         <label className="field-label" htmlFor="delete-password">
           Password

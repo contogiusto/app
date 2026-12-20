@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -485,3 +485,100 @@ class StaffUserOut(BaseModel):
 
 class PasswordIn(BaseModel):
     password: PasswordProvvisoria
+
+
+# --- Statistiche del ristoratore (intent 0010, ADR 0006) ---------------------------------------
+
+
+class StatsPeriodOut(BaseModel):
+    """Incassato (pagamenti COMPLETED) e contanti da confermare di un intervallo di giorni."""
+
+    from_date: date
+    to_date: date
+    revenue: Decimal
+    payments: int
+    pending_cash: Decimal
+    pending_cash_payments: int
+
+
+class StatsDayOut(BaseModel):
+    date: date
+    revenue: Decimal
+    payments: int
+    # Incassato del giorno corrispondente del periodo precedente (stessa posizione).
+    previous_revenue: Decimal
+
+
+class StatsHourOut(BaseModel):
+    hour: int
+    revenue: Decimal
+    payments: int
+
+
+class StatsTablesOut(BaseModel):
+    """Tavoli chiusi nel periodo; le medie usano l'incassato di quei tavoli (assenti se zero)."""
+
+    served: int
+    coperti: int
+    revenue: Decimal
+    avg_per_table: Decimal | None
+    avg_per_coperto: Decimal | None
+
+
+class StatsItemOut(BaseModel):
+    """Piatto o categoria: quantità e valore ordinato (quantità × prezzo all'ordine)."""
+
+    name: str
+    category: str | None = None
+    quantity: int
+    value: Decimal
+
+
+class StatsModeOut(BaseModel):
+    mode: PaymentMode
+    revenue: Decimal
+    payments: int
+
+
+class StatsMethodOut(BaseModel):
+    method: PaymentMethod
+    revenue: Decimal
+    payments: int
+
+
+class StatsCityOut(BaseModel):
+    name: str
+    customers: int
+
+
+class StatsCustomersOut(BaseModel):
+    """Solo aggregati (ADR 0006): con meno di K clienti registrati `sufficient` è falso e restano
+    solo i conteggi dei pagamenti da account e da ospite, senza importi."""
+
+    sufficient: bool
+    account_payments: int
+    guest_payments: int
+    # Importi, numeri e città solo con `sufficient`; nuovi e di ritorno solo se entrambi ≥ K.
+    account_revenue: Decimal | None = None
+    guest_revenue: Decimal | None = None
+    customers: int | None = None
+    new_customers: int | None = None
+    returning_customers: int | None = None
+    avg_visits: Decimal | None = None
+    avg_spend: Decimal | None = None
+    cities: list[StatsCityOut] = []
+
+
+class StatsOut(BaseModel):
+    period: StatsPeriodOut
+    previous_period: StatsPeriodOut
+    today: StatsPeriodOut
+    month_to_date: StatsPeriodOut
+    daily: list[StatsDayOut]
+    hourly: list[StatsHourOut]
+    tables: StatsTablesOut
+    dishes: list[StatsItemOut]
+    categories: list[StatsItemOut]
+    modes: list[StatsModeOut]
+    methods: list[StatsMethodOut]
+    customers: StatsCustomersOut

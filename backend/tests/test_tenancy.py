@@ -483,3 +483,34 @@ def test_cassa_solo_nella_propria_sessione(client, db, due, utenti):
         ).status_code
         == 401
     )
+
+
+# ---------- statistiche (intent 0010) ----------
+
+
+def test_statistiche_solo_del_proprio_ristorante(client, db, due, utenti):
+    from datetime import UTC, datetime
+
+    from app.models import SessionStatus
+    from app.stats import oggi_in_italia
+
+    _, b = due
+    for locale in due:
+        locale["sessione"].status = SessionStatus.CLOSED
+        locale["sessione"].closed_at = datetime.now(UTC)
+    b["pagamento"].status = PaymentStatus.COMPLETED
+    b["pagamento"].amount = Decimal("99.00")
+    db.flush()
+    oggi = oggi_in_italia(db).isoformat()
+    periodo = {"from": oggi, "to": oggi}
+
+    corpo = client.get("/api/stats", params=periodo, headers=utenti["admin"]).json()
+    assert corpo["period"]["revenue"] == "0"  # il 99 è di Da Lia
+    assert corpo["period"]["pending_cash"] == "4.00"  # solo il contante di Da Gino
+    assert corpo["tables"]["served"] == 1
+    assert [p["name"] for p in corpo["dishes"]] == ["Pizza da-gino"]
+
+    testo = client.get("/api/stats/export.csv", params=periodo, headers=utenti["admin"]).text
+    assert "Pizza da-gino" in testo
+    assert "Pizza da-lia" not in testo
+    assert "99,00" not in testo

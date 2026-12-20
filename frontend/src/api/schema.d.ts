@@ -741,6 +741,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leggi Statistiche */
+        get: operations["leggi_statistiche_api_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Esporta Statistiche */
+        get: operations["esporta_statistiche_api_stats_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables": {
         parameters: {
             query?: never;
@@ -1423,6 +1457,159 @@ export interface components {
             active?: boolean | null;
             /** Role */
             role?: ("ADMIN" | "WAITER") | null;
+        };
+        /** StatsCityOut */
+        StatsCityOut: {
+            /** Customers */
+            customers: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * StatsCustomersOut
+         * @description Solo aggregati (ADR 0006): con meno di K clienti registrati `sufficient` è falso e restano
+         *     solo i conteggi dei pagamenti da account e da ospite, senza importi.
+         */
+        StatsCustomersOut: {
+            /** Account Payments */
+            account_payments: number;
+            /** Account Revenue */
+            account_revenue?: string | null;
+            /** Avg Spend */
+            avg_spend?: string | null;
+            /** Avg Visits */
+            avg_visits?: string | null;
+            /**
+             * Cities
+             * @default []
+             */
+            cities: components["schemas"]["StatsCityOut"][];
+            /** Customers */
+            customers?: number | null;
+            /** Guest Payments */
+            guest_payments: number;
+            /** Guest Revenue */
+            guest_revenue?: string | null;
+            /** New Customers */
+            new_customers?: number | null;
+            /** Returning Customers */
+            returning_customers?: number | null;
+            /** Sufficient */
+            sufficient: boolean;
+        };
+        /** StatsDayOut */
+        StatsDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Payments */
+            payments: number;
+            /** Previous Revenue */
+            previous_revenue: string;
+            /** Revenue */
+            revenue: string;
+        };
+        /** StatsHourOut */
+        StatsHourOut: {
+            /** Hour */
+            hour: number;
+            /** Payments */
+            payments: number;
+            /** Revenue */
+            revenue: string;
+        };
+        /**
+         * StatsItemOut
+         * @description Piatto o categoria: quantità e valore ordinato (quantità × prezzo all'ordine).
+         */
+        StatsItemOut: {
+            /** Category */
+            category?: string | null;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Value */
+            value: string;
+        };
+        /** StatsMethodOut */
+        StatsMethodOut: {
+            method: components["schemas"]["PaymentMethod"];
+            /** Payments */
+            payments: number;
+            /** Revenue */
+            revenue: string;
+        };
+        /** StatsModeOut */
+        StatsModeOut: {
+            mode: components["schemas"]["PaymentMode"];
+            /** Payments */
+            payments: number;
+            /** Revenue */
+            revenue: string;
+        };
+        /** StatsOut */
+        StatsOut: {
+            /** Categories */
+            categories: components["schemas"]["StatsItemOut"][];
+            customers: components["schemas"]["StatsCustomersOut"];
+            /** Daily */
+            daily: components["schemas"]["StatsDayOut"][];
+            /** Dishes */
+            dishes: components["schemas"]["StatsItemOut"][];
+            /** Hourly */
+            hourly: components["schemas"]["StatsHourOut"][];
+            /** Methods */
+            methods: components["schemas"]["StatsMethodOut"][];
+            /** Modes */
+            modes: components["schemas"]["StatsModeOut"][];
+            month_to_date: components["schemas"]["StatsPeriodOut"];
+            period: components["schemas"]["StatsPeriodOut"];
+            previous_period: components["schemas"]["StatsPeriodOut"];
+            tables: components["schemas"]["StatsTablesOut"];
+            today: components["schemas"]["StatsPeriodOut"];
+        };
+        /**
+         * StatsPeriodOut
+         * @description Incassato (pagamenti COMPLETED) e contanti da confermare di un intervallo di giorni.
+         */
+        StatsPeriodOut: {
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /** Payments */
+            payments: number;
+            /** Pending Cash */
+            pending_cash: string;
+            /** Pending Cash Payments */
+            pending_cash_payments: number;
+            /** Revenue */
+            revenue: string;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+        };
+        /**
+         * StatsTablesOut
+         * @description Tavoli chiusi nel periodo; le medie usano l'incassato di quei tavoli (assenti se zero).
+         */
+        StatsTablesOut: {
+            /** Avg Per Coperto */
+            avg_per_coperto: string | null;
+            /** Avg Per Table */
+            avg_per_table: string | null;
+            /** Coperti */
+            coperti: number;
+            /** Revenue */
+            revenue: string;
+            /** Served */
+            served: number;
         };
         /** TableIn */
         TableIn: {
@@ -3056,6 +3243,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leggi_statistiche_api_stats_get: {
+        parameters: {
+            query: {
+                /** @description Primo giorno (incluso), AAAA-MM-GG */
+                from: string;
+                /** @description Ultimo giorno (incluso), AAAA-MM-GG */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    esporta_statistiche_api_stats_export_csv_get: {
+        parameters: {
+            query: {
+                /** @description Primo giorno (incluso), AAAA-MM-GG */
+                from: string;
+                /** @description Ultimo giorno (incluso), AAAA-MM-GG */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV per foglio di calcolo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
                 };
             };
             /** @description Validation Error */

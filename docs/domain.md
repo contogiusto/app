@@ -4,7 +4,7 @@ Il dominio dell'app com'è oggi. Se cambia una regola, si aggiorna prima questo 
 
 ## Ruoli
 - **Admin centrale** (`SUPERADMIN`): gestisce i ristoranti e gli utenti admin di ciascuno; non vede menu, tavoli né conti dei locali (interfaccia: fase 3b, oggi solo CLI).
-- **Ristoratore** (`/admin`, `ADMIN` di un ristorante): CRUD menu (nome, prezzo, categoria, disponibilità); gestione tavoli e QR; gestisce gli utenti del proprio locale (altri admin e camerieri, con password provvisoria da cambiare al primo accesso).
+- **Ristoratore** (`/admin`, `ADMIN` di un ristorante): CRUD menu (nome, prezzo, categoria, disponibilità); gestione tavoli e QR; gestisce gli utenti del proprio locale (altri admin e camerieri, con password provvisoria da cambiare al primo accesso); vede le **statistiche** del locale (incassi, tavoli, piatti, modi di pagamento, clienti solo in forma aggregata).
 - **Cameriere** (`/waiter`): apre la sessione di un tavolo indicando i **coperti**, aggiunge ordini, conferma pagamenti in contanti, può chiudere forzatamente la sessione.
 - **Cliente** (`/table/:tableId?token=...`): accede dal QR (anche senza account), vede ordini in tempo reale, paga la propria quota. Può avere un account (`/customer/*`) per lo storico dei pagamenti.
 
@@ -31,3 +31,4 @@ Payment (sessionId, amount, mode, paymentMethod, status, people, customerNicknam
 - **Multi-ristorante**: ogni dato appartiene a un ristorante e un utente staff vede solo il suo; l'admin centrale non ha ristorante. Un ristorante disattivato blocca staff e clienti.
 - Auth: JWT stateless. Pubblici: lettura menu, QR, vista pubblica sessione, scelta modalità, creazione pagamenti. Cameriere/ristoratore: sessioni, ordini, conferma cassa. Solo ristoratore: CRUD menu, tavoli, rigenerazione QR.
 - Account dei clienti: registrazione/login con email e password, storico pagamenti, eliminazione (il pagamento resta, anonimizzato). Nessuna verifica dell'email alla registrazione (scelta di prodotto); recupero password con link via email (1 ora, uso singolo). Il cliente vede i ristoranti dove ha pagato. Dettagli in [CLAUDE.md](../CLAUDE.md).
+- **Statistiche** (intent 0010, [ADR 0006](adr/0006-statistiche-clienti-aggregate.md)): il giorno è quello in ora italiana; *incassato* = pagamenti `COMPLETED` (i contanti `CASH` da confermare a parte); tavoli serviti = sessioni chiuse nel periodo; piatti = valore ordinato ai tavoli serviti, al prezzo dell'ordine, con nome e categoria attuali; *visita* = sessione con almeno un pagamento completato del cliente. I clienti si vedono **solo aggregati**, con soglia di 5 clienti per gruppo.

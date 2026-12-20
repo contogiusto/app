@@ -19,6 +19,7 @@
   --text-2:     oklch(0.4 0.025 170);
   --text-3:     oklch(0.49 0.025 170);    /* secondario/placeholder: >= 4.5:1 su --surface */
   --on-accent:  oklch(0.985 0.01 100);
+  --on-accent-soft: oklch(1 0 0 / .82); /* testo secondario su accento pieno */
 
   /* Bordi e velature */
   --border:        oklch(0.9 0.012 110);
