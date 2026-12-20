@@ -1,6 +1,6 @@
 # ADR 0004 — La romana vincola il tavolo
 
-**Stato:** accettata (2026-12-19), con il design [0007](../design/0007-romana-vincolante.md). Aggiorna il punto 1 dell'[ADR 0003](0003-modo-di-pagamento-per-pagamento.md).
+**Stato:** accettata (2026-12-19), con il design [0007](../design/0007-romana-vincolante.md). Aggiorna il punto 1 dell'[ADR 0003](0003-modo-di-pagamento-per-pagamento.md). Il punto 1 è a sua volta aggiornato dall'[ADR 0005](0005-ordini-extra.md): gli extra si pagano per voce anche a tavolo alla romana.
 
 ## Contesto
 Con l'ADR 0003 ogni pagamento ha il suo modo e i modi si mescolano liberamente. Pagare i propri piatti *dopo* che altri hanno pagato alla romana cambia la quota di chi resta e rende il conto iniquo per chi ha pagato per primo.

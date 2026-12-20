@@ -366,9 +366,20 @@ def test_dividi_per_x_non_valido(client, db, nuova_sessione, piatto, waiter):
         "Al tavolo siete in 4: dividi al massimo in 4 parti",
     )
     _paga_modo(client, s, waiter, "SPLIT", split_count=3)
-    r = _paga_modo(client, s, waiter, "SPLIT", split_count=1)  # già pagata 1 persona
+    # diviso in 3: ogni altro numero è il 409 del vincolo (ADR 0004)
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=1)
+    assert r.status_code == 409
+    assert "3 parti" in r.json()["detail"]
+
+
+def test_dividi_per_x_oltre_chi_ha_gia_pagato(client, db, nuova_sessione, piatto, waiter):
+    s = nuova_sessione(4)
+    _ordina(db, s, piatto, 4)  # 40.00
+    # chi ha pagato alla cassa conta: le parti devono essere di più
+    assert _cassa(client, s, waiter, amount="10.00", people=2).status_code == 201
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=2)
     assert r.status_code == 422
-    assert "già pagato" in r.json()["detail"]
+    assert "già pagato 2" in r.json()["detail"]
 
 
 def test_dividi_per_i_coperti_e_accettato(client, db, nuova_sessione, piatto, waiter):
@@ -389,7 +400,7 @@ def test_parti_gia_in_vigore_oltre_i_coperti_restano_valide(
     r = _paga_modo(client, s, waiter, "SPLIT", split_count=4)
     assert (r.status_code, r.json()["amount"]) == (201, "10.00")
     r = _paga_modo(client, s, waiter, "SPLIT", split_count=3)
-    assert r.status_code == 422
+    assert r.status_code == 409
 
 
 def test_own_non_supera_il_residuo(client, db, nuova_sessione, piatto, waiter):
@@ -563,6 +574,10 @@ def test_dopo_la_romana_niente_split_diverso(client, db, nuova_sessione, piatto,
     _ordina(db, s, piatto, 4)
     assert _paga_modo(client, s, waiter, "ROMANA").status_code == 201
     assert _paga_modo(client, s, waiter, "SPLIT", split_count=2).status_code == 409
+    # oltre i coperti vale lo stesso 409 del vincolo, non il 422 sui coperti
+    r = _paga_modo(client, s, waiter, "SPLIT", split_count=6)
+    assert r.status_code == 409
+    assert "4 parti" in r.json()["detail"]
     assert _paga_modo(client, s, waiter, "SPLIT", split_count=4).status_code == 201
 
 

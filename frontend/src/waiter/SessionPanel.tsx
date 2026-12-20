@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, type PaymentOut, type StaffTable } from '../api/client'
+import { api, type OrderItem, type PaymentOut, type StaffTable } from '../api/client'
 import { parseMoney } from '../lib/money'
 import { Icon } from '../ui/Icon'
 import { CenterMessage } from '../ui/layout'
@@ -12,8 +12,9 @@ import { MenuPicker } from './MenuPicker'
 import { ErrorNote } from './parts'
 import { useRefresh, useSessionData } from './queries'
 
-// Lo stesso testo che manda il server (409): così prima e dopo l'errore la frase non cambia.
-const LOCKED_BY_PAYMENTS = 'Ci sono già pagamenti: gli ordini non si possono più modificare'
+// Dopo il primo pagamento il conto iniziale non cambia più: i piatti nuovi sono extra (ADR 0005).
+const EXTRAS_AFTER_PAYMENTS =
+  'Ci sono già pagamenti: la comanda iniziale non si modifica, i nuovi piatti vanno negli extra.'
 
 type Props = {
   sessionId: number
@@ -48,9 +49,14 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
   const closed = session.data.status === 'CLOSED'
   const payList = payments.data?.items ?? []
   const hasPayments = payList.length > 0
-  const locked = closed || hasPayments
   const items = orders.data?.items ?? []
-  const dishes = items.reduce((sum, item) => sum + item.quantity, 0)
+  const initial = items.filter((item) => !item.extra)
+  const extras = items.filter((item) => item.extra)
+  const dishes = initial.reduce((sum, item) => sum + item.quantity, 0)
+  /** Una voce si toglie a sessione aperta: la comanda iniziale prima del primo pagamento,
+   * un extra finché nessuno l'ha pagato (lo stesso controllo del server). */
+  const removable = (item: OrderItem) =>
+    !closed && (item.extra ? item.paid_quantity === 0 : !hasPayments)
   const totalCents = parseMoney(session.data.total)
 
   return (
@@ -96,8 +102,8 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
               <button type="button" className="btn btn--ghost" onClick={() => setClosing(true)}>
                 Chiudi sessione
               </button>
-              <button type="button" className="btn" disabled={locked} onClick={() => setPicking(true)}>
-                <Icon name="plus" size={17} /> Aggiungi ordine
+              <button type="button" className="btn" onClick={() => setPicking(true)}>
+                <Icon name="plus" size={17} /> {hasPayments ? 'Aggiungi extra' : 'Aggiungi ordine'}
               </button>
             </>
           )}
@@ -116,7 +122,7 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
       <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
         <ErrorNote error={remove.error ?? confirm.error ?? orders.error ?? payments.error} />
         {hasPayments && !closed && (
-          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>{LOCKED_BY_PAYMENTS}</p>
+          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>{EXTRAS_AFTER_PAYMENTS}</p>
         )}
       </div>
 
@@ -135,45 +141,17 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
                 Nessun piatto. Aggiungi dalla comanda.
               </p>
             )}
-            {items.length > 0 && (
-              <ul aria-label="Comanda" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {items.map((item, i) => (
-                  <li
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '11px 14px',
-                      borderTop: i ? '1px solid var(--border)' : 'none',
-                    }}
-                  >
-                    <span className="tnum" style={{ fontWeight: 700, color: 'var(--accent)', minWidth: 26 }}>
-                      {item.quantity}×
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14 }}>{item.name}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                        <Money cents={parseMoney(item.unit_price)} /> cad.
-                      </div>
-                    </div>
-                    <Money cents={parseMoney(item.line_total)} style={{ fontSize: 13.5, color: 'var(--text-2)' }} />
-                    {!closed && (
-                      <button
-                        type="button"
-                        className="waiter__remove"
-                        aria-label={`Rimuovi ${item.name}`}
-                        disabled={locked || remove.isPending}
-                        onClick={() => remove.mutate(item.id)}
-                      >
-                        <Icon name="close" size={16} />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+            {initial.length > 0 && (
+              <OrderLines
+                label="Comanda"
+                items={initial}
+                showRemove={!closed}
+                canRemove={removable}
+                busy={remove.isPending}
+                onRemove={(id) => remove.mutate(id)}
+              />
             )}
-            {orders.data && items.length > 0 && (
+            {orders.data && initial.length > 0 && (
               <div
                 style={{
                   display: 'flex',
@@ -184,11 +162,48 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
                   fontWeight: 700,
                 }}
               >
-                <span>Totale</span>
-                <Money cents={parseMoney(orders.data.total)} />
+                <span>{extras.length > 0 ? 'Totale iniziale' : 'Totale'}</span>
+                <Money cents={parseMoney(orders.data.initial_total)} />
               </div>
             )}
           </div>
+
+          {orders.data && extras.length > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '18px 0 12px' }}>
+                <h3 style={{ fontSize: 15 }}>Extra</h3>
+                <span style={{ fontSize: 12.5, color: 'var(--text-3)' }}>Fuori dalla romana, si pagano per piatto</span>
+              </div>
+              <div className="card" style={{ overflow: 'hidden' }}>
+                <OrderLines
+                  label="Extra"
+                  items={extras}
+                  showRemove={!closed}
+                  canRemove={removable}
+                  busy={remove.isPending}
+                  onRemove={(id) => remove.mutate(id)}
+                />
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    borderTop: '1.5px solid var(--border-strong)',
+                    background: 'var(--surface-2)',
+                    fontWeight: 700,
+                  }}
+                >
+                  <span>Extra da pagare</span>
+                  <span className="tnum">
+                    <Money cents={parseMoney(orders.data.extras_remaining)} />
+                    <span style={{ fontWeight: 500, color: 'var(--text-3)' }}>
+                      {' '}di <Money cents={parseMoney(orders.data.extras_total)} />
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <div>
@@ -225,11 +240,12 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
           sessionId={sessionId}
           tableNumber={table.number}
           remainingCents={parseMoney(payments.data.remaining)}
+          extrasRemainingCents={orders.data ? parseMoney(orders.data.extras_remaining) : 0}
           items={items}
           onClose={() => setCashier(false)}
         />
       )}
-      {picking && <MenuPicker sessionId={sessionId} onClose={() => setPicking(false)} />}
+      {picking && <MenuPicker sessionId={sessionId} extra={hasPayments} onClose={() => setPicking(false)} />}
       {closing && (
         <CloseDialog
           sessionId={sessionId}
@@ -239,6 +255,62 @@ export function SessionPanel({ sessionId, table, onLeave }: Props) {
         />
       )}
     </div>
+  )
+}
+
+type LinesProps = {
+  label: string
+  items: OrderItem[]
+  showRemove: boolean
+  canRemove: (item: OrderItem) => boolean
+  busy: boolean
+  onRemove: (itemId: number) => void
+}
+
+/** Voci della comanda o degli extra; per gli extra dice anche quante sono già pagate. */
+function OrderLines({ label, items, showRemove, canRemove, busy, onRemove }: LinesProps) {
+  return (
+    <ul aria-label={label} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {items.map((item, i) => (
+        <li
+          key={item.id}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '11px 14px',
+            borderTop: i ? '1px solid var(--border)' : 'none',
+          }}
+        >
+          <span className="tnum" style={{ fontWeight: 700, color: 'var(--accent)', minWidth: 26 }}>
+            {item.quantity}×
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 14 }}>{item.name}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+              <Money cents={parseMoney(item.unit_price)} /> cad.
+              {item.extra && item.paid_quantity > 0 && (
+                <span className="tnum" style={{ color: 'var(--ok-deep)', fontWeight: 600 }}>
+                  {' · '}pagati {item.paid_quantity} di {item.quantity}
+                </span>
+              )}
+            </div>
+          </div>
+          <Money cents={parseMoney(item.line_total)} style={{ fontSize: 13.5, color: 'var(--text-2)' }} />
+          {showRemove && (
+            <button
+              type="button"
+              className="waiter__remove"
+              aria-label={`Rimuovi ${item.name}`}
+              disabled={!canRemove(item) || busy}
+              onClick={() => onRemove(item.id)}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 
