@@ -25,7 +25,6 @@ from app.models import (
 from app.routers.orders import totale_sessione
 
 CENT = Decimal("0.01")
-MAX_PARTI = 100
 NOME_CASSA = "Cliente alla cassa"
 
 
@@ -128,14 +127,20 @@ def _residuo(db: Session, session: TableSession, pagamenti: list[Payment]) -> De
     return residuo
 
 
-def _parti_per_split(pagamenti: list[Payment], split_count: int | None) -> int:
+def _parti_per_split(
+    session: TableSession, pagamenti: list[Payment], split_count: int | None
+) -> int:
+    """X di "dividi per X": più delle persone che hanno già pagato e al massimo i coperti.
+    Un tavolo diviso in più parti dei coperti prima di questa regola (0008) può finire di
+    pagare con le parti in vigore."""
     if split_count is None:
         raise Invalid("Indica in quante parti dividere il conto")
     gia = persone_pagate(pagamenti)
     if split_count < 1:
         raise Invalid("Il conto si divide in almeno 1 parte")
-    if split_count > MAX_PARTI:
-        raise Invalid(f"Si può dividere al massimo in {MAX_PARTI} parti")
+    if split_count > session.coperti and split_count != session.parts:
+        n = session.coperti
+        raise Invalid(f"Al tavolo siete in {n}: dividi al massimo in {n} parti")
     if split_count <= gia:
         raise Invalid(f"Hanno già pagato {gia} persone: scegli più di {gia} parti")
     return split_count
@@ -154,7 +159,7 @@ def anteprima_quota(
     if mode == PaymentMode.ROMANA:
         parti = parti_effettive(session)
     elif mode == PaymentMode.SPLIT:
-        parti = _parti_per_split(pagamenti, split_count)
+        parti = _parti_per_split(session, pagamenti, split_count)
     else:
         raise Invalid("L'anteprima vale solo per alla romana e dividi per")
     mancanti = persone_mancanti(session, pagamenti, parti)
@@ -266,7 +271,7 @@ def crea_pagamento(
             raise Conflict(f"Il residuo è {residuo}: scegli meno piatti")
     else:
         if mode == PaymentMode.SPLIT:
-            parti = _parti_per_split(pagamenti, split_count)
+            parti = _parti_per_split(session, pagamenti, split_count)
             if vincolato and parti != parti_effettive(session):
                 raise Conflict(f"Al tavolo si paga alla romana in {parti_effettive(session)} parti")
         else:

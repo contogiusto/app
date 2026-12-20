@@ -230,6 +230,7 @@ export function Hub({
   mine,
   account,
   notice,
+  canSplit = true,
   onLogout,
   onPay,
   onChooseSplit,
@@ -243,6 +244,8 @@ export function Hub({
   account: boolean
   /** Avviso da mostrare sopra la quota (es. il tavolo è appena passato alla romana). */
   notice?: string | null
+  /** Esiste un numero valido per «dividi per» (più di chi ha pagato, al massimo i coperti). */
+  canSplit?: boolean
   onLogout: () => void
   onPay: () => void
   onChooseSplit: () => void
@@ -368,6 +371,7 @@ export function Hub({
               total={total}
               parts={session.parts}
               locked={session.romana_locked}
+              canSplit={canSplit}
               canPayShare={share !== null}
               hasFreeItems={hasFreeItems}
               onPay={onPay}
@@ -409,6 +413,7 @@ function QuotaAction({
   total,
   parts,
   locked,
+  canSplit,
   canPayShare,
   hasFreeItems,
   onPay,
@@ -419,6 +424,7 @@ function QuotaAction({
   parts: number
   /** Qualcuno ha già pagato alla romana: si paga solo così (lo impone anche il server). */
   locked: boolean
+  canSplit: boolean
   canPayShare: boolean
   hasFreeItems: boolean
   onPay: () => void
@@ -450,7 +456,7 @@ function QuotaAction({
         <button type="button" className="btn btn--block btn--lg" onClick={onPay}>
           Paga la tua quota <Icon name="arrow" size={18} />
         </button>
-        {!locked && (
+        {!locked && canSplit && (
           <button type="button" className="btn btn--ghost btn--block" onClick={onChooseSplit}>
             <Icon name="split" size={18} /> Dividi per un altro numero
           </button>
@@ -488,14 +494,32 @@ function WarnNote({ children, role }: { children: ReactNode; role?: 'status' }) 
   )
 }
 
-/** Prima del primo pagamento alla romana: chi vuole pagare i propri piatti deve farlo prima. */
-function RomanaWarning({ confirmed, onChange }: { confirmed: boolean; onChange: (value: boolean) => void }) {
+/**
+ * Prima del primo pagamento alla romana: la scelta vale per tutto il tavolo e non si cambia.
+ * Con `parts` (dividi per) dice anche il numero di parti, che resta quello.
+ */
+function RomanaWarning({
+  parts,
+  confirmed,
+  onChange,
+}: {
+  parts?: number
+  confirmed: boolean
+  onChange: (value: boolean) => void
+}) {
   return (
     <WarnNote>
-      <p style={{ fontWeight: 700, marginBottom: 4 }}>Da qui in poi si paga alla romana</p>
+      <p style={{ fontWeight: 700, marginBottom: 4 }}>Scelta definitiva</p>
       <p style={{ marginBottom: 10 }}>
-        Chi vuole pagare solo i propri piatti deve farlo prima di te. Pagando alla romana, da questo
-        momento tutti al tavolo pagheranno alla romana.
+        {parts === undefined ? (
+          'Da ora tutto il tavolo paga in parti uguali.'
+        ) : (
+          <>
+            Da ora tutto il tavolo paga in <strong className="tnum">{parts} parti</strong> uguali e il
+            numero non si cambia più.
+          </>
+        )}{' '}
+        Chi vuole pagare solo i suoi piatti lo faccia prima di te.
       </p>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600, minHeight: 44, cursor: 'pointer' }}>
         <input
@@ -504,7 +528,7 @@ function RomanaWarning({ confirmed, onChange }: { confirmed: boolean; onChange: 
           onChange={(e) => onChange(e.target.checked)}
           style={{ width: 20, height: 20, accentColor: 'var(--accent)', flexShrink: 0 }}
         />
-        Ho capito, pago alla romana
+        Ho capito
       </label>
     </WarnNote>
   )
@@ -589,6 +613,7 @@ export function SplitSelect({
   token,
   peoplePaid,
   initialParts,
+  maxParts,
   onBack,
   onContinue,
 }: {
@@ -597,6 +622,8 @@ export function SplitSelect({
   /** Persone che hanno già pagato: le parti devono essere di più. */
   peoplePaid: number
   initialParts: number
+  /** I coperti: non si divide per un numero più alto (lo impone il server). */
+  maxParts: number
   onBack: () => void
   onContinue: (parts: number, shares: number, cents: number) => void
 }) {
@@ -624,12 +651,12 @@ export function SplitSelect({
         onBack={onBack}
       />
       <Body>
-        <RomanaWarning confirmed={confirmed} onChange={setConfirmed} />
+        <RomanaWarning parts={parts} confirmed={confirmed} onChange={setConfirmed} />
         {/* overflow: clip — con "hidden" il focus dei pulsanti può far scorrere la scheda di lato */}
         <section className="card card--hero pop" style={{ padding: 22, overflow: 'clip' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="eyebrow">Parti</span>
-            <Stepper label="parti" value={parts} min={peoplePaid + 1} max={100} onChange={setParts} />
+            <Stepper label="parti" value={parts} min={peoplePaid + 1} max={maxParts} onChange={setParts} />
           </div>
           <div className="display tnum" style={{ fontSize: 48, lineHeight: 1.1, margin: '18px 0 6px' }}>
             {amount === null ? <span style={{ fontSize: 18 }}>—</span> : <Money cents={amount} />}
@@ -643,9 +670,6 @@ export function SplitSelect({
           {maxShares > 1 && <SharesRow shares={wanted} max={maxShares} onChange={setShares} />}
           <ErrorNote message={quote.error ? quote.error.message : null} />
         </section>
-        <p style={{ fontSize: 12.5, color: 'var(--text-3)', textAlign: 'center', marginTop: 16, lineHeight: 1.5 }}>
-          Chi paga dopo di te alla romana userà le stesse parti.
-        </p>
       </Body>
       <Footer>
         <button

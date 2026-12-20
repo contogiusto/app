@@ -5,6 +5,7 @@ import {
   ownTotalCents,
   remainingCents,
   remaining,
+  splitRange,
   tableProgress,
   toDecimal,
   toPaymentItems,
@@ -101,5 +102,21 @@ describe('fullName', () => {
   it('unisce nome e cognome senza spazi in eccesso', () => {
     expect(fullName('  Anna ', ' Russo  ')).toBe('Anna Russo')
     expect(fullName('Anna', '')).toBe('Anna')
+  })
+})
+
+describe('splitRange', () => {
+  it('va da chi ha già pagato + 1 ai coperti, partendo dalle parti attuali', () => {
+    expect(splitRange(session({ coperti: 6, parts: 6 }))).toEqual({ min: 1, max: 6, initial: 6 })
+    expect(splitRange(session({ coperti: 6, parts: 2, people_paid: 3 }))).toEqual({ min: 4, max: 6, initial: 4 })
+  })
+
+  it('non parte mai oltre i coperti', () => {
+    expect(splitRange(session({ coperti: 4, parts: 10 }))).toEqual({ min: 1, max: 4, initial: 4 })
+  })
+
+  it('nessun numero valido se hanno già pagato tutti i coperti', () => {
+    expect(splitRange(session({ coperti: 4, people_paid: 4 }))).toBeNull()
+    expect(splitRange(session({ coperti: 4, people_paid: 3 }))).toEqual({ min: 4, max: 4, initial: 4 })
   })
 })

@@ -112,6 +112,9 @@ async function confirmRomana(user: ReturnType<typeof userEvent.setup>) {
   await user.click(next)
 }
 
+/** Il testo dell'avviso della romana (il numero di parti è in grassetto, in un elemento a parte). */
+const warningText = () => screen.getByText(/Da ora tutto il tavolo paga in/).closest('p')?.textContent ?? ''
+
 /** Quote dal "server": 10,00 a quota, salvo indicazioni diverse. */
 const quoteMock = async (_t: number, _k: string, _m: string, parts?: number, shares = 1) => ({
   amount: (10 * shares).toFixed(2),
@@ -407,6 +410,34 @@ describe('dividi per X', () => {
     expect(await screen.findByText(/Hanno già pagato 3 persone/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Togli parti' })).toBeDisabled()
   })
+
+  it('l’avviso dice che le parti sono definitive e non si va oltre i coperti (0008)', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session({ coperti: 4, parts: 4 })))
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Dividi per un altro numero/ }))
+
+    expect(await screen.findByText('Scelta definitiva')).toBeInTheDocument()
+    expect(warningText()).toMatch(/paga in 4 parti uguali e il numero non si cambia più/)
+    expect(screen.queryByText(/userà le stesse parti/)).not.toBeInTheDocument()
+    // si parte dai coperti: «+» è fermo, si può solo scendere
+    expect(screen.getByRole('button', { name: 'Aggiungi parti' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Togli parti' }))
+    expect(warningText()).toMatch(/paga in 3 parti uguali/)
+    expect(screen.getByRole('button', { name: 'Aggiungi parti' })).toBeEnabled()
+  })
+
+  it('niente «Dividi per» se hanno già pagato tante persone quanti i coperti (0008)', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(session({ coperti: 2, parts: 4, people_paid: 2, people_left: 2, paid_total: '20.00', remaining: '20.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+    expect(await screen.findByRole('button', { name: /Paga la tua quota/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dividi per un altro numero/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('proprio conto oltre il residuo', () => {
@@ -453,8 +484,9 @@ describe('romana vincolante (intent 0007)', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
-    expect(await screen.findByText('Da qui in poi si paga alla romana')).toBeInTheDocument()
-    expect(screen.getByText(/Chi vuole pagare solo i propri piatti deve farlo prima di te/)).toBeInTheDocument()
+    expect(await screen.findByText('Scelta definitiva')).toBeInTheDocument()
+    expect(screen.getByText(/Da ora tutto il tavolo paga in parti uguali/)).toBeInTheDocument()
+    expect(screen.getByText(/Chi vuole pagare solo i suoi piatti lo faccia prima di te/)).toBeInTheDocument()
     await screen.findByText(/10,00/)
     const next = screen.getByRole('button', { name: /Continua/ })
     expect(next).toBeDisabled()
