@@ -403,27 +403,6 @@ def test_parti_gia_in_vigore_oltre_i_coperti_restano_valide(
     assert r.status_code == 409
 
 
-def test_dividi_per_i_coperti_e_accettato(client, db, nuova_sessione, piatto, waiter):
-    s = nuova_sessione(4)
-    _ordina(db, s, piatto, 4)  # 40.00
-    r = _paga_modo(client, s, waiter, "SPLIT", split_count=4)
-    assert (r.status_code, r.json()["amount"]) == (201, "10.00")
-
-
-def test_parti_gia_in_vigore_oltre_i_coperti_restano_valide(
-    client, db, nuova_sessione, piatto, waiter
-):
-    # Tavolo diviso prima del tetto ai coperti (0008): si finisce di pagare con le stesse parti.
-    s = nuova_sessione(2)
-    _ordina(db, s, piatto, 4)  # 40.00
-    s.parts = 4
-    db.flush()
-    r = _paga_modo(client, s, waiter, "SPLIT", split_count=4)
-    assert (r.status_code, r.json()["amount"]) == (201, "10.00")
-    r = _paga_modo(client, s, waiter, "SPLIT", split_count=3)
-    assert r.status_code == 422
-
-
 def test_own_non_supera_il_residuo(client, db, nuova_sessione, piatto, waiter):
     s = nuova_sessione(2)
     item = _ordina(db, s, piatto, 2)  # 20.00
