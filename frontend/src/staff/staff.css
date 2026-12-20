@@ -1,0 +1,124 @@
+/* Barra in alto delle schermate staff (StaffLayout): ristoratore, cameriere, admin centrale. */
+.staff-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.staff-bar > .logo-mark {
+  flex-shrink: 0;
+}
+.staff-bar__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Le azioni (es. la navigazione della gestione) scorrono in orizzontale se non ci stanno. */
+.staff-bar__actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* spazio per il contorno del focus, che lo scorrimento altrimenti taglia */
+  padding: 5px;
+  margin: -5px;
+}
+.staff-bar__actions::-webkit-scrollbar {
+  display: none;
+}
+.staff-bar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.staff-bar__who {
+  text-align: right;
+  line-height: 1.2;
+  min-width: 0;
+  max-width: 180px;
+}
+.staff-bar__who > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.staff-bar__name {
+  font-weight: 700;
+  font-size: 14px;
+}
+.staff-bar__role {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.staff-bar__btn {
+  flex-shrink: 0;
+  padding: 9px 15px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+/* Tablet e telefono: le azioni vanno su una riga propria, a tutta larghezza, sotto il titolo
+   (con quattro voci e un nome utente lungo la riga unica non ci sta già sotto i 1100 px). */
+@media (max-width: 1100px) {
+  .staff-bar {
+    flex-wrap: wrap;
+  }
+  .staff-bar__actions {
+    order: 10;
+    flex-basis: 100%;
+  }
+}
+
+/* Telefono: barra più stretta, "Password" ed "Esci" solo icona (44 px; il testo resta per i lettori di schermo). */
+@media (max-width: 560px) {
+  .staff-bar {
+    gap: 8px 10px;
+    padding: 10px 14px;
+  }
+  .staff-bar > .logo-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .staff-bar__title {
+    font-size: 18px;
+  }
+  .staff-bar__user {
+    gap: 6px;
+  }
+  .staff-bar__who {
+    max-width: 96px;
+  }
+  .staff-bar__btn {
+    width: 44px;
+    padding: 0;
+  }
+  .staff-bar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.staff-main {
+  flex: 1;
+  overflow: auto;
+  padding: 20px 22px;
+}
+@media (max-width: 560px) {
+  .staff-main {
+    padding: 16px 14px;
+  }
+}
