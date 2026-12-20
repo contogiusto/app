@@ -138,11 +138,17 @@ class OrderItemOut(BaseModel):
     line_total: Decimal
     # Unità già coperte da pagamenti a voci (solo nell'elenco: serve alla cassa del cameriere).
     paid_quantity: int = 0
+    # Ordinata dopo il primo pagamento (ADR 0005): fuori dalla romana, si paga per voce.
+    extra: bool = False
 
 
 class OrderListOut(BaseModel):
     items: list[OrderItemOut]
     total: Decimal
+    # Conto iniziale ed extra (ADR 0005); `total` è la loro somma.
+    initial_total: Decimal
+    extras_total: Decimal
+    extras_remaining: Decimal
 
 
 class ModeIn(BaseModel):
@@ -178,8 +184,9 @@ class CashierPaymentIn(BaseModel):
 
     items: list[PaymentItemIn] | None = None
     amount: Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)] | None = None
-    # Per quante persone sta pagando (conta tra le persone già pagate).
-    people: Annotated[int, Field(ge=1, le=100)] = 1
+    # Per quante persone sta pagando (conta tra le persone già pagate). Con soli piatti extra il
+    # server usa sempre 0 (ADR 0005); altrimenti almeno 1.
+    people: Annotated[int, Field(ge=0, le=100)] = 1
 
 
 class QuoteOut(BaseModel):
@@ -188,6 +195,8 @@ class QuoteOut(BaseModel):
     parts: int
     people_left: int
     shares: int
+    # Extra non pagati compresi in `amount`: solo per l'ultima quota, che chiude il tavolo.
+    extras_amount: Decimal = Decimal("0.00")
 
 
 class PaymentOut(BaseModel):
@@ -349,6 +358,8 @@ class PublicOrderItemOut(BaseModel):
     unit_price: Decimal
     line_total: Decimal
     paid_quantity: int
+    # Ordinata dopo il primo pagamento (ADR 0005): si paga per voce, fuori dalla quota.
+    extra: bool = False
 
 
 class PublicPaymentOut(BaseModel):
@@ -360,6 +371,8 @@ class PublicPaymentOut(BaseModel):
     amount: Decimal
     method: PaymentMethod
     status: PaymentStatus
+    # Quante persone copre: 0 = solo piatti extra (non è la quota di nessuno).
+    people: int = 1
 
 
 class PublicSessionOut(BaseModel):
@@ -378,6 +391,10 @@ class PublicSessionOut(BaseModel):
     people_left: int
     # Qualcuno ha già pagato alla romana: da qui in poi si paga solo alla romana (ADR 0004).
     romana_locked: bool
+    # Conto iniziale ed extra (ADR 0005): `total` è la loro somma, la quota vale sul primo.
+    initial_total: Decimal = Decimal("0.00")
+    extras_total: Decimal = Decimal("0.00")
+    extras_remaining: Decimal = Decimal("0.00")
     items: list[PublicOrderItemOut]
     payments: list[PublicPaymentOut]
 

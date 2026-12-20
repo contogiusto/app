@@ -8,9 +8,12 @@ import { parseMoney } from '../lib/money'
 import { CenterMessage } from '../ui/layout'
 import './customer.css'
 import {
+  extraItems,
   fullName,
+  myExtrasCents,
   ownTotalCents,
   remainingCents,
+  splitRange,
   toDecimal,
   toPaymentItems,
   type PayMode,
@@ -40,7 +43,7 @@ import {
   type MyPayment,
 } from './storage'
 
-type Step = 'choice' | 'welcome' | 'table' | 'romana' | 'own' | 'split' | 'method'
+type Step = 'choice' | 'welcome' | 'table' | 'romana' | 'own' | 'split' | 'extras' | 'method'
 
 const POLL_MS = 3000
 
@@ -83,7 +86,15 @@ export function CustomerApp() {
   // Come sta pagando questa persona (default: la quota alla romana) e, alla romana o "dividi per",
   // le quote scelte con l'importo calcolato dal server.
   const [payMode, setPayMode] = useState<PayMode>('ROMANA')
-  const [quota, setQuota] = useState<{ parts?: number; shares: number; cents: number } | null>(null)
+  // `withExtras`: la cifra comprende gli extra scelti insieme alla quota (vanno mandati come voci).
+  const [quota, setQuota] = useState<{
+    parts?: number
+    shares: number
+    cents: number
+    withExtras?: boolean
+  } | null>(null)
+  // Sta pagando solo degli extra (ADR 0005): permesso anche a tavolo alla romana.
+  const [extrasOnly, setExtrasOnly] = useState(false)
 
   // Ricorda l'identità dell'account come si fa con "join": al ricaricamento è già a posto.
   const sessionId = view.data?.session?.id
@@ -95,14 +106,18 @@ export function CustomerApp() {
   const pay = useMutation({
     mutationFn: (payment: PaymentIn) => api.table.pay(tableId, token as string, payment),
     onSuccess: (payment, request) => {
-      const record: MyPayment = {
-        sessionId: view.data?.session?.id ?? 0,
-        amount: payment.amount,
-        method: request.method,
-        paidAt: Date.now(),
+      // Un pagamento di soli extra (0 persone) non è la quota: il "mio pagamento" resta quello.
+      if (payment.people !== 0) {
+        const record: MyPayment = {
+          sessionId: view.data?.session?.id ?? 0,
+          amount: payment.amount,
+          method: request.method,
+          paidAt: Date.now(),
+        }
+        saveMyPayment(tableId, record)
+        setMyPayment(record)
       }
-      saveMyPayment(tableId, record)
-      setMyPayment(record)
+      setExtrasOnly(false)
       setSelection({})
       setPayMode('ROMANA')
       setQuota(null)
@@ -186,7 +201,7 @@ export function CustomerApp() {
     myPayment?.sessionId === session.id
       ? myPayment
       : (() => {
-          const found = session.payments.find((p) => p.customer_nickname === me)
+          const found = session.payments.find((p) => p.customer_nickname === me && p.people > 0)
           return found ? { amount: found.amount, method: found.method } : null
         })()
 
@@ -195,11 +210,15 @@ export function CustomerApp() {
   const overtaken =
     session.romana_locked &&
     !pay.isPending &&
-    (step === 'own' || step === 'split' || (step === 'method' && payMode !== 'ROMANA'))
+    (step === 'own' ||
+      step === 'split' ||
+      (step === 'method' && payMode !== 'ROMANA' && !extrasOnly))
   const notice = overtaken
     ? 'Qualcuno ha appena pagato alla romana: ora al tavolo si paga solo alla romana.'
     : null
-  const current: Step = overtaken
+  // «Dividi per» senza un numero valido (es. la cassa ha registrato tutti i coperti): si torna al tavolo.
+  const split = splitRange(session)
+  const current: Step = overtaken || (step === 'split' && split === null)
     ? 'table'
     : (step ?? (me ? 'table' : chosenGuest ? 'welcome' : 'choice'))
   const ownCents = ownTotalCents(session.items, selection)
@@ -236,6 +255,19 @@ export function CustomerApp() {
     logout()
   }
 
+  const extrasLeft = parseMoney(session.extras_remaining) > 0
+  const openExtras = extraItems(session.items, true)
+  const pick = (id: number, quantity: number) => setSelection((prev) => ({ ...prev, [id]: quantity }))
+  const extrasAddOn = { items: openExtras, selection, cents: ownCents, onChange: pick }
+  /** Si comincia un pagamento: scelte precedenti azzerate. */
+  const start = (mode: PayMode, onlyExtras = false) => {
+    setPayMode(mode)
+    setExtrasOnly(onlyExtras)
+    setQuota(null)
+    setSelection({})
+    pay.reset()
+  }
+
   const submit = (method: PaymentIn['method']) => {
     if (!me) return
     setPaying(method)
@@ -245,7 +277,7 @@ export function CustomerApp() {
       customer_nickname: me,
       mode: payMode,
       expected_amount: toDecimal(amountCents),
-      ...(payMode === 'OWN' ? { items: toPaymentItems(selection) } : {}),
+      ...(payMode === 'OWN' || quota?.withExtras ? { items: toPaymentItems(selection) } : {}),
       ...(payMode === 'OWN' ? {} : { shares: quota?.shares ?? 1 }),
       ...(payMode === 'SPLIT' && quota?.parts ? { split_count: quota.parts } : {}),
     })
@@ -276,25 +308,27 @@ export function CustomerApp() {
           mine={mine}
           account={accountName !== null}
           notice={notice}
+          canSplit={split !== null}
           onLogout={leaveAccount}
+          myExtrasCents={myExtrasCents(session, me)}
           onPay={() => {
-            setPayMode('ROMANA')
-            setQuota(null)
-            pay.reset()
-            // Tavolo già alla romana e una sola persona mancante: niente da scegliere né da confermare.
-            setStep(session.romana_locked && session.people_left <= 1 ? 'method' : 'romana')
+            start('ROMANA')
+            // Tavolo già alla romana, una sola persona mancante e nessun extra da mostrare: niente
+            // da scegliere né da confermare.
+            const nothingToShow = session.romana_locked && session.people_left <= 1 && !extrasLeft
+            setStep(nothingToShow ? 'method' : 'romana')
           }}
           onChooseSplit={() => {
-            setPayMode('SPLIT')
-            setQuota(null)
-            pay.reset()
+            start('SPLIT')
             setStep('split')
           }}
           onChooseOwn={() => {
-            setPayMode('OWN')
-            setQuota(null)
-            pay.reset()
+            start('OWN')
             setStep('own')
+          }}
+          onPayExtras={() => {
+            start('OWN', true)
+            setStep('extras')
           }}
         />
       )}
@@ -304,9 +338,10 @@ export function CustomerApp() {
           token={token as string}
           peopleLeft={session.people_left}
           locked={session.romana_locked}
+          extras={extrasAddOn}
           onBack={() => setStep('table')}
-          onContinue={(shares, cents) => {
-            setQuota({ shares, cents })
+          onContinue={(shares, cents, withExtras) => {
+            setQuota({ shares, cents, withExtras })
             setStep('method')
           }}
         />
@@ -317,20 +352,35 @@ export function CustomerApp() {
           selection={selection}
           totalCents={ownCents}
           limitCents={remainingCents(session)}
-          onChange={(id, quantity) => setSelection((prev) => ({ ...prev, [id]: quantity }))}
+          onChange={pick}
           onBack={() => setStep('table')}
           onContinue={() => setStep('method')}
         />
       )}
-      {current === 'split' && (
+      {current === 'extras' && (
+        <OwnSelect
+          items={openExtras}
+          selection={selection}
+          totalCents={ownCents}
+          limitCents={parseMoney(session.extras_remaining)}
+          title="I tuoi extra"
+          sub="Scegli gli extra che hai preso. Quelli già pagati da altri sono esclusi."
+          onChange={pick}
+          onBack={() => setStep('table')}
+          onContinue={() => setStep('method')}
+        />
+      )}
+      {current === 'split' && split && (
         <SplitSelect
           tableId={tableId}
           token={token as string}
           peoplePaid={session.people_paid}
-          initialParts={Math.max(session.parts, session.people_paid + 1)}
+          initialParts={split.initial}
+          maxParts={split.max}
+          extras={extrasAddOn}
           onBack={() => setStep('table')}
-          onContinue={(parts, shares, cents) => {
-            setQuota({ parts, shares, cents })
+          onContinue={(parts, shares, cents, withExtras) => {
+            setQuota({ parts, shares, cents, withExtras })
             setStep('method')
           }}
         />
@@ -341,12 +391,21 @@ export function CustomerApp() {
         ) : (
           <Method
             amountCents={amountCents}
+            what={extrasOnly ? 'Da pagare' : quota?.withExtras ? 'Quota ed extra:' : undefined}
             pending={pay.isPending}
             error={error(pay)}
             onBack={() => {
               pay.reset()
               setStep(
-                payMode === 'OWN' ? 'own' : payMode === 'SPLIT' ? 'split' : quota ? 'romana' : 'table',
+                extrasOnly
+                  ? 'extras'
+                  : payMode === 'OWN'
+                    ? 'own'
+                    : payMode === 'SPLIT'
+                      ? 'split'
+                      : quota
+                        ? 'romana'
+                        : 'table',
               )
             }}
             onPay={submit}
