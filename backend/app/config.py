@@ -4,12 +4,32 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _frontend_url_predefinito() -> str:
+    """Indirizzo del frontend quando FRONTEND_URL non è impostato.
+
+    Su Vercel frontend e API stanno sullo stesso dominio: nelle anteprime (dove FRONTEND_URL di
+    solito manca e ogni deploy ha un indirizzo suo) QR e link puntano all'anteprima stessa,
+    preferendo l'indirizzo stabile del branch a quello del singolo deploy.
+    """
+    ambiente = os.environ.get("VERCEL_ENV")
+    if ambiente == "production":
+        candidati = ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL")
+    elif ambiente == "preview":
+        candidati = ("VERCEL_BRANCH_URL", "VERCEL_URL")
+    else:
+        candidati = ()
+    for nome in candidati:
+        if host := os.environ.get(nome):
+            return f"https://{host}"
+    return "http://localhost:5173"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://contogiusto:contogiusto@localhost:5433/contogiusto"
     jwt_secret: str = "change-me"
-    frontend_url: str = "http://localhost:5173"
+    frontend_url: str = Field(default_factory=lambda: _frontend_url_predefinito())
     # Invio email (Resend). Senza, il link di recupero password finisce solo nel log.
     resend_api_key: str = ""
     email_from: str = ""
