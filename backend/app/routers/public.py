@@ -138,6 +138,7 @@ def _vista(db: Session, table: RestaurantTable) -> PublicTableOut:
     ).all()
     pagate = payments.quantita_pagate(db, session.id)
     pagamenti, pagato, residuo = payments.riepilogo(db, session.id)
+    conto = payments.conti(db, session, pagamenti)
     return PublicTableOut(
         restaurant_name=restaurant_name,
         restaurant_slug=restaurant.slug,
@@ -155,6 +156,9 @@ def _vista(db: Session, table: RestaurantTable) -> PublicTableOut:
             people_paid=payments.persone_pagate(pagamenti),
             people_left=payments.persone_mancanti(session, pagamenti),
             romana_locked=payments.romana_vincolante(pagamenti),
+            initial_total=conto.totale_iniziale,
+            extras_total=conto.totale_extra,
+            extras_remaining=conto.residuo_extra,
             items=[
                 PublicOrderItemOut(
                     id=r.id,
@@ -164,6 +168,7 @@ def _vista(db: Session, table: RestaurantTable) -> PublicTableOut:
                     unit_price=r.unit_price,
                     line_total=r.unit_price * r.quantity,
                     paid_quantity=pagate.get(r.id, 0),
+                    extra=r.extra,
                 )
                 for r in righe
             ],
@@ -204,8 +209,12 @@ def anteprima(
     session = _sessione_aperta(db, table)
     if session is None:
         raise Conflict("Nessuna sessione aperta per questo tavolo")
-    importo, parti, mancanti, quote = payments.anteprima_quota(db, session, mode, parts, shares)
-    return QuoteOut(amount=importo, parts=parti, people_left=mancanti, shares=quote)
+    importo, parti, mancanti, quote, extra = payments.anteprima_quota(
+        db, session, mode, parts, shares
+    )
+    return QuoteOut(
+        amount=importo, parts=parti, people_left=mancanti, shares=quote, extras_amount=extra
+    )
 
 
 @router.post("/payments", status_code=status.HTTP_201_CREATED)

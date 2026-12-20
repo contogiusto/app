@@ -1,4 +1,4 @@
-# ADR 0005 — Statistiche sui clienti solo aggregate, con soglia minima
+# ADR 0006 — Statistiche sui clienti solo aggregate, con soglia minima
 
 **Stato:** accettata (2026-12-19), con il design [0010](../design/0010-statistiche-ristoratore.md).
 

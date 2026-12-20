@@ -25,6 +25,24 @@ export function toPaymentItems(selection: Selection): NonNullable<PaymentIn['ite
     .map(([id, quantity]) => ({ order_item_id: Number(id), quantity }))
 }
 
+/** Voci del conto iniziale (ordinate prima del primo pagamento): si dividono alla romana. */
+export function initialItems(items: OrderItem[]): OrderItem[] {
+  return items.filter((item) => !item.extra)
+}
+
+/** Voci extra (ADR 0005): si pagano per voce. Con `onlyOpen`, solo quelle con qualcosa da pagare. */
+export function extraItems(items: OrderItem[], onlyOpen = false): OrderItem[] {
+  return items.filter((item) => item.extra && (!onlyOpen || remaining(item) > 0))
+}
+
+/** Extra già pagati da questa persona: i suoi pagamenti che non coprono una quota (0 persone). */
+export function myExtrasCents(session: PublicSession, me: string | null): number {
+  if (!me) return 0
+  return session.payments
+    .filter((p) => p.customer_nickname === me && p.people === 0)
+    .reduce((sum, p) => sum + parseMoney(p.amount), 0)
+}
+
 /** Come paga questa persona: il modo è del singolo pagamento, non del tavolo. */
 export type PayMode = 'ROMANA' | 'SPLIT' | 'OWN'
 
@@ -42,6 +60,17 @@ export function remainingCents(session: PublicSession): number {
 export function tableProgress(session: PublicSession): number {
   const total = parseMoney(session.total)
   return total > 0 ? Math.min(1, parseMoney(session.paid_total) / total) : 0
+}
+
+/**
+ * Le parti ammesse per «dividi per»: più di chi ha già pagato e al massimo i coperti (la regola è
+ * del server, qui serve solo a non chiedere valori impossibili). `null`: nessun numero valido.
+ */
+export function splitRange(session: PublicSession): { min: number; max: number; initial: number } | null {
+  const min = session.people_paid + 1
+  const max = session.coperti
+  if (min > max) return null
+  return { min, max, initial: Math.min(max, Math.max(session.parts, min)) }
 }
 
 export function fullName(first: string, last: string): string {

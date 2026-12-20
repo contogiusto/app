@@ -36,7 +36,7 @@
           "people": {
             "default": 1,
             "maximum": 100.0,
-            "minimum": 1.0,
+            "minimum": 0.0,
             "title": "People",
             "type": "integer"
           }
@@ -632,6 +632,11 @@
       },
       "OrderItemOut": {
         "properties": {
+          "extra": {
+            "default": false,
+            "title": "Extra",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -675,6 +680,18 @@
       },
       "OrderListOut": {
         "properties": {
+          "extras_remaining": {
+            "title": "Extras Remaining",
+            "type": "string"
+          },
+          "extras_total": {
+            "title": "Extras Total",
+            "type": "string"
+          },
+          "initial_total": {
+            "title": "Initial Total",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/OrderItemOut"
@@ -689,7 +706,10 @@
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "initial_total",
+          "extras_total",
+          "extras_remaining"
         ],
         "title": "OrderListOut",
         "type": "object"
@@ -961,6 +981,11 @@
             "title": "Category",
             "type": "string"
           },
+          "extra": {
+            "default": false,
+            "title": "Extra",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1012,6 +1037,11 @@
           "method": {
             "$ref": "#/components/schemas/PaymentMethod"
           },
+          "people": {
+            "default": 1,
+            "title": "People",
+            "type": "integer"
+          },
           "status": {
             "$ref": "#/components/schemas/PaymentStatus"
           }
@@ -1049,9 +1079,24 @@
             "title": "Coperti",
             "type": "integer"
           },
+          "extras_remaining": {
+            "default": "0.00",
+            "title": "Extras Remaining",
+            "type": "string"
+          },
+          "extras_total": {
+            "default": "0.00",
+            "title": "Extras Total",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "initial_total": {
+            "default": "0.00",
+            "title": "Initial Total",
+            "type": "string"
           },
           "items": {
             "items": {
@@ -1183,6 +1228,11 @@
         "properties": {
           "amount": {
             "title": "Amount",
+            "type": "string"
+          },
+          "extras_amount": {
+            "default": "0.00",
+            "title": "Extras Amount",
             "type": "string"
           },
           "parts": {
@@ -1493,7 +1543,7 @@
         "type": "object"
       },
       "StatsCustomersOut": {
-        "description": "Solo aggregati (ADR 0005): con meno di K clienti registrati `sufficient` è falso e restano\nsolo i conteggi dei pagamenti da account e da ospite, senza importi.",
+        "description": "Solo aggregati (ADR 0006): con meno di K clienti registrati `sufficient` è falso e restano\nsolo i conteggi dei pagamenti da account e da ospite, senza importi.",
         "properties": {
           "account_payments": {
             "title": "Account Payments",

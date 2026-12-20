@@ -16,7 +16,7 @@ export default function AdminApp() {
     <StaffLayout
       title="Gestione"
       actions={
-        <nav aria-label="Sezioni" className="admin-nav" style={{ display: 'flex', gap: 6, marginRight: 8 }}>
+        <nav aria-label="Sezioni" className="admin-nav">
           <NavLink to={`${base}/menu`}>
             <AdminIcon name="book" /> Menù
           </NavLink>

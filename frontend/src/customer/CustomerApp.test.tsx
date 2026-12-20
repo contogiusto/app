@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,6 +27,9 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   people_paid: 0,
   people_left: 4,
   romana_locked: false,
+  initial_total: '40.00',
+  extras_total: '0.00',
+  extras_remaining: '0.00',
   total: '40.00',
   paid_total: '0.00',
   remaining: '40.00',
@@ -40,6 +43,7 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
       unit_price: '8.00',
       line_total: '16.00',
       paid_quantity: 1,
+      extra: false,
     },
     {
       id: 2,
@@ -49,6 +53,7 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
       unit_price: '8.00',
       line_total: '24.00',
       paid_quantity: 0,
+      extra: false,
     },
   ],
   payments: [],
@@ -111,6 +116,9 @@ async function confirmRomana(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(next).toBeEnabled())
   await user.click(next)
 }
+
+/** Il testo dell'avviso della romana (il numero di parti è in grassetto, in un elemento a parte). */
+const warningText = () => screen.getByText(/Da ora tutto il tavolo paga in/).closest('p')?.textContent ?? ''
 
 /** Quote dal "server": 10,00 a quota, salvo indicazioni diverse. */
 const quoteMock = async (_t: number, _k: string, _m: string, parts?: number, shares = 1) => ({
@@ -272,7 +280,7 @@ describe('pagamento alla romana', () => {
   it('senza ordini non si può ancora pagare', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(
-      view(session({ next_share: null, total: '0.00', items: [] })),
+      view(session({ next_share: null, total: '0.00', initial_total: '0.00', items: [] })),
     )
     renderAt()
     await enterAs(user)
@@ -407,6 +415,34 @@ describe('dividi per X', () => {
     expect(await screen.findByText(/Hanno già pagato 3 persone/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Togli parti' })).toBeDisabled()
   })
+
+  it('l’avviso dice che le parti sono definitive e non si va oltre i coperti (0008)', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session({ coperti: 4, parts: 4 })))
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Dividi per un altro numero/ }))
+
+    expect(await screen.findByText('Scelta definitiva')).toBeInTheDocument()
+    expect(warningText()).toMatch(/paga in 4 parti uguali e il numero non si cambia più/)
+    expect(screen.queryByText(/userà le stesse parti/)).not.toBeInTheDocument()
+    // si parte dai coperti: «+» è fermo, si può solo scendere
+    expect(screen.getByRole('button', { name: 'Aggiungi parti' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Togli parti' }))
+    expect(warningText()).toMatch(/paga in 3 parti uguali/)
+    expect(screen.getByRole('button', { name: 'Aggiungi parti' })).toBeEnabled()
+  })
+
+  it('niente «Dividi per» se hanno già pagato tante persone quanti i coperti (0008)', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(session({ coperti: 2, parts: 4, people_paid: 2, people_left: 2, paid_total: '20.00', remaining: '20.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+    expect(await screen.findByRole('button', { name: /Paga la tua quota/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dividi per un altro numero/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('proprio conto oltre il residuo', () => {
@@ -453,8 +489,9 @@ describe('romana vincolante (intent 0007)', () => {
     await enterAs(user)
 
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
-    expect(await screen.findByText('Da qui in poi si paga alla romana')).toBeInTheDocument()
-    expect(screen.getByText(/Chi vuole pagare solo i propri piatti deve farlo prima di te/)).toBeInTheDocument()
+    expect(await screen.findByText('Scelta definitiva')).toBeInTheDocument()
+    expect(screen.getByText(/Da ora tutto il tavolo paga in parti uguali/)).toBeInTheDocument()
+    expect(screen.getByText(/Chi vuole pagare solo i suoi piatti lo faccia prima di te/)).toBeInTheDocument()
     await screen.findByText(/10,00/)
     const next = screen.getByRole('button', { name: /Continua/ })
     expect(next).toBeDisabled()
@@ -561,5 +598,138 @@ describe('romana vincolante (intent 0007)', () => {
     await user.click(screen.getByRole('button', { name: /Continua/ }))
     await user.click(await screen.findByRole('button', { name: /Pago alla cassa/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Al tavolo si paga alla romana')
+  })
+})
+
+describe('extra dopo il primo pagamento (0009)', () => {
+  const caffe = {
+    id: 3,
+    name: 'Caffè',
+    category: 'Caffetteria',
+    quantity: 2,
+    unit_price: '1.50',
+    line_total: '3.00',
+    paid_quantity: 0,
+    extra: true,
+  }
+  const pagata = {
+    customer_nickname: 'Luca Bianchi',
+    amount: '10.00',
+    method: 'ONLINE' as const,
+    status: 'COMPLETED' as const,
+    people: 1,
+  }
+  const conExtra = (over: Partial<PublicSession> = {}) =>
+    session({
+      romana_locked: true,
+      people_paid: 1,
+      people_left: 3,
+      total: '43.00',
+      paid_total: '10.00',
+      remaining: '33.00',
+      extras_total: '3.00',
+      extras_remaining: '3.00',
+      items: [...session().items, caffe],
+      payments: [pagata],
+      ...over,
+    })
+
+  it('gli extra stanno in una sezione a parte e la quota resta sul conto iniziale', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(conExtra()))
+    renderAt()
+    await enterAs(user)
+
+    const extra = await screen.findByRole('list', { name: 'Extra' })
+    expect(within(extra).getByText('Caffè')).toBeInTheDocument()
+    const ordini = screen.getByRole('list', { name: 'Ordini al tavolo' })
+    expect(within(ordini).queryByText('Caffè')).not.toBeInTheDocument()
+    expect(screen.getByText(/Extra da pagare/).parentElement).toHaveTextContent('3,00')
+    expect(screen.getByText(/diviso in 4 parti/).closest('p')).toHaveTextContent(/40,00/)
+  })
+
+  it('con la quota si aggiungono i propri extra e il totale li somma', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(conExtra()))
+    mocks.pay.mockResolvedValue({ id: 1, amount: '11.50', method: 'ONLINE', status: 'COMPLETED', people: 1 })
+    renderAt()
+    await enterAs(user)
+
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    await screen.findByText(/Aggiungi i tuoi extra/)
+    await user.click(screen.getByRole('button', { name: 'Aggiungi Caffè' }))
+    expect(screen.getByText(/Totale da pagare/).parentElement).toHaveTextContent('11,50')
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: /Paga online/ }))
+    expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
+      method: 'ONLINE',
+      customer_nickname: 'Anna Russo',
+      mode: 'ROMANA',
+      shares: 1,
+      expected_amount: '11.50',
+      items: [{ order_item_id: 3, quantity: 1 }],
+    })
+  })
+
+  it('l’ultima quota comprende gli extra rimasti: niente scelta', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(conExtra({ people_paid: 3, people_left: 1, next_share: '13.00' })))
+    mocks.quote.mockResolvedValue({ amount: '13.00', parts: 4, people_left: 1, shares: 1, extras_amount: '3.00' })
+    renderAt()
+    await enterAs(user)
+
+    await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
+    expect(await screen.findByText(/Comprende gli extra non pagati/)).toHaveTextContent('3,00')
+    expect(screen.queryByText(/Aggiungi i tuoi extra/)).not.toBeInTheDocument()
+  })
+
+  it('chi ha già pagato la quota paga i suoi extra a parte', async () => {
+    const user = userEvent.setup()
+    const mia = { ...pagata, customer_nickname: 'Anna Russo' }
+    mocks.view.mockResolvedValue(view(conExtra({ payments: [pagata, mia], people_paid: 2, people_left: 2 })))
+    mocks.pay.mockResolvedValue({ id: 2, amount: '1.50', method: 'ONLINE', status: 'COMPLETED', people: 0 })
+    renderAt()
+    await enterAs(user)
+
+    expect(await screen.findByText('Quota saldata online')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Paga i tuoi extra/ }))
+    expect(await screen.findByText('I tuoi extra')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Aggiungi Caffè' }))
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: /Paga online/ }))
+    expect(mocks.pay).toHaveBeenCalledWith(5, 'tok', {
+      method: 'ONLINE',
+      customer_nickname: 'Anna Russo',
+      mode: 'OWN',
+      expected_amount: '1.50',
+      items: [{ order_item_id: 3, quantity: 1 }],
+    })
+    // la quota resta quella pagata: gli extra non la sostituiscono
+    expect((await screen.findByText(/Hai pagato/)).closest('p')).toHaveTextContent(/Hai pagato 10,00/)
+  })
+
+  it('chi paga anche gli extra compare una volta sola tra chi ha pagato', async () => {
+    const user = userEvent.setup()
+    const mia = { ...pagata, customer_nickname: 'Anna Russo' }
+    const extraMiei = { ...mia, amount: '1.50', people: 0 }
+    mocks.view.mockResolvedValue(
+      view(conExtra({ payments: [pagata, mia, extraMiei], people_paid: 2, people_left: 2 })),
+    )
+    renderAt()
+    await enterAs(user)
+    expect(await screen.findByText(/Extra pagati/)).toBeInTheDocument()
+    expect(screen.getAllByText('Anna', { exact: true })).toHaveLength(1)
+  })
+
+  it('conto iniziale pagato: restano gli extra, si pagano per piatto', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(
+      view(conExtra({ romana_locked: false, next_share: null, paid_total: '40.00', remaining: '3.00' })),
+    )
+    renderAt()
+    await enterAs(user)
+    expect(await screen.findByText(/restano gli extra/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Paga i tuoi extra/ }))
+    expect(await screen.findByText('I tuoi extra')).toBeInTheDocument()
   })
 })

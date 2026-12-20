@@ -33,6 +33,7 @@ const PATHS = {
       <path d="M8 11V8a4 4 0 018 0v3" />
     </g>
   ),
+  logout: <path d="M10 5H6a2 2 0 00-2 2v10a2 2 0 002 2h4M14 8l4 4-4 4M18 12H9" />,
   qr: (
     <g>
       <rect x="3" y="3" width="7" height="7" rx="1" />

@@ -4,7 +4,11 @@ import {
   fullName,
   ownTotalCents,
   remainingCents,
+  extraItems,
+  initialItems,
+  myExtrasCents,
   remaining,
+  splitRange,
   tableProgress,
   toDecimal,
   toPaymentItems,
@@ -20,6 +24,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   unit_price: '8.50',
   line_total: '17.00',
   paid_quantity: 0,
+  extra: false,
   ...over,
 })
 
@@ -38,6 +43,9 @@ const session = (over: Partial<PublicSession> = {}): PublicSession => ({
   people_paid: 0,
   people_left: 4,
   romana_locked: false,
+  initial_total: '17.00',
+  extras_total: '0.00',
+  extras_remaining: '0.00',
   ...over,
 })
 
@@ -101,5 +109,48 @@ describe('fullName', () => {
   it('unisce nome e cognome senza spazi in eccesso', () => {
     expect(fullName('  Anna ', ' Russo  ')).toBe('Anna Russo')
     expect(fullName('Anna', '')).toBe('Anna')
+  })
+})
+
+describe('splitRange', () => {
+  it('va da chi ha già pagato + 1 ai coperti, partendo dalle parti attuali', () => {
+    expect(splitRange(session({ coperti: 6, parts: 6 }))).toEqual({ min: 1, max: 6, initial: 6 })
+    expect(splitRange(session({ coperti: 6, parts: 2, people_paid: 3 }))).toEqual({ min: 4, max: 6, initial: 4 })
+  })
+
+  it('non parte mai oltre i coperti', () => {
+    expect(splitRange(session({ coperti: 4, parts: 10 }))).toEqual({ min: 1, max: 4, initial: 4 })
+  })
+
+  it('nessun numero valido se hanno già pagato tutti i coperti', () => {
+    expect(splitRange(session({ coperti: 4, people_paid: 4 }))).toBeNull()
+    expect(splitRange(session({ coperti: 4, people_paid: 3 }))).toEqual({ min: 4, max: 4, initial: 4 })
+  })
+})
+
+describe('conto iniziale ed extra (0009)', () => {
+  const items = [
+    item({ id: 1, extra: false }),
+    item({ id: 2, extra: true, quantity: 2, paid_quantity: 2 }),
+    item({ id: 3, extra: true, quantity: 1, paid_quantity: 0 }),
+  ]
+
+  it('separa le voci; tra gli extra da pagare solo quelli con qualcosa di libero', () => {
+    expect(initialItems(items).map((i) => i.id)).toEqual([1])
+    expect(extraItems(items).map((i) => i.id)).toEqual([2, 3])
+    expect(extraItems(items, true).map((i) => i.id)).toEqual([3])
+  })
+
+  it('somma gli extra pagati da questa persona (pagamenti a 0 persone col suo nome)', () => {
+    const pay = (customer_nickname: string, amount: string, people: number) => ({
+      customer_nickname,
+      amount,
+      people,
+      method: 'ONLINE' as const,
+      status: 'COMPLETED' as const,
+    })
+    const payments = [pay('Anna', '10.00', 1), pay('Anna', '1.50', 0), pay('Luca', '3.00', 0), pay('Anna', '2.00', 0)]
+    expect(myExtrasCents(session({ payments }), 'Anna')).toBe(350)
+    expect(myExtrasCents(session({ payments }), null)).toBe(0)
   })
 })

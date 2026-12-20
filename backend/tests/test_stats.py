@@ -384,7 +384,7 @@ def test_pagamenti_da_account_e_da_ospite(db):
 
 
 def test_sotto_la_soglia_solo_i_conteggi(db):
-    """ADR 0005: con meno di K clienti nessun importo, nemmeno da account o da ospite (con un
+    """ADR 0006: con meno di K clienti nessun importo, nemmeno da account o da ospite (con un
     cliente solo l'incassato da account sarebbe la sua spesa; quello da ospite, sottratto dal
     totale, darebbe lo stesso numero)."""
     loc = Locale(db)

@@ -251,9 +251,21 @@ def test_vista_parti_e_persone(client, db, tavolo, sessione, piatto):
 def test_quote_romana_e_split(client, db, tavolo, sessione, piatto):
     _ordina(db, sessione, piatto, 4)  # 40.00
     r = client.get(_url(tavolo, "/quote?mode=ROMANA"), headers=H)
-    assert r.json() == {"amount": "20.00", "parts": 2, "people_left": 2, "shares": 1}
-    r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=4"), headers=H)
-    assert r.json() == {"amount": "10.00", "parts": 4, "people_left": 4, "shares": 1}
+    assert r.json() == {
+        "amount": "20.00",
+        "parts": 2,
+        "people_left": 2,
+        "shares": 1,
+        "extras_amount": "0.00",
+    }
+    r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=1"), headers=H)
+    assert r.json() == {
+        "amount": "40.00",
+        "parts": 1,
+        "people_left": 1,
+        "shares": 1,
+        "extras_amount": "0.00",
+    }
     # sola lettura: nessuna parte salvata
     assert client.get(_url(tavolo), headers=H).json()["session"]["parts"] == 2
 
@@ -262,6 +274,11 @@ def test_quote_non_valide(client, db, tavolo, sessione, piatto):
     _ordina(db, sessione, piatto, 4)
     assert client.get(_url(tavolo, "/quote?mode=SPLIT"), headers=H).status_code == 422
     assert client.get(_url(tavolo, "/quote?mode=SPLIT&parts=500"), headers=H).status_code == 422
+    r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=3"), headers=H)  # 2 coperti
+    assert (r.status_code, r.json()["detail"]) == (
+        422,
+        "Al tavolo siete in 2: dividi al massimo in 2 parti",
+    )
     assert client.get(_url(tavolo, "/quote?mode=OWN"), headers=H).status_code == 422
     assert client.get(_url(tavolo, "/quote?mode=ROMANA")).status_code == 404  # senza token
 
@@ -271,6 +288,8 @@ def test_quote_senza_sessione_409(client, tavolo):
 
 
 def test_pagamento_split_dal_cliente_aggiorna_le_parti(client, db, tavolo, sessione, piatto):
+    sessione.coperti = 4  # si divide al massimo per i coperti (0008)
+    db.flush()
     _ordina(db, sessione, piatto, 4)  # 40.00
     corpo = {
         "method": "ONLINE",
@@ -348,9 +367,21 @@ def test_anteprima_di_piu_quote(client, db, tavolo, piatto):
     db.flush()
     _ordina(db, s, piatto, 10)  # 100.00
     r = client.get(_url(tavolo, "/quote?mode=ROMANA&shares=3"), headers=H)
-    assert r.json() == {"amount": "75.00", "parts": 4, "people_left": 4, "shares": 3}
+    assert r.json() == {
+        "amount": "75.00",
+        "parts": 4,
+        "people_left": 4,
+        "shares": 3,
+        "extras_amount": "0.00",
+    }
     r = client.get(_url(tavolo, "/quote?mode=SPLIT&parts=2&shares=2"), headers=H)
-    assert r.json() == {"amount": "100.00", "parts": 2, "people_left": 2, "shares": 2}
+    assert r.json() == {
+        "amount": "100.00",
+        "parts": 2,
+        "people_left": 2,
+        "shares": 2,
+        "extras_amount": "0.00",
+    }
     assert client.get(_url(tavolo, "/quote?mode=ROMANA&shares=5"), headers=H).status_code == 422
     assert client.get(_url(tavolo, "/quote?mode=ROMANA&shares=0"), headers=H).status_code == 422
     # il pagamento di 2 quote conta come 2 persone

@@ -6,7 +6,7 @@ Definizioni (design 0010):
   ancora da confermare si contano a parte;
 - tavoli serviti = sessioni chiuse nel periodo; piatti = voci d'ordine di quei tavoli, al prezzo
   congelato nell'ordine, con nome e categoria attuali del piatto;
-- clienti: **solo aggregati** con soglia `K_ANONIMATO` (ADR 0005). Nessun dato di un singolo
+- clienti: **solo aggregati** con soglia `K_ANONIMATO` (ADR 0006). Nessun dato di un singolo
   cliente esce da questo modulo.
 
 Non fa commit e filtra sempre per ristorante.
@@ -49,7 +49,7 @@ from app.schemas import (
 
 FUSO = "Europe/Rome"
 MAX_GIORNI = 366
-# Un gruppo di clienti più piccolo di così non si mostra da solo (ADR 0005).
+# Un gruppo di clienti più piccolo di così non si mostra da solo (ADR 0006).
 K_ANONIMATO = 5
 ALTRE_CITTA = "Altre o non indicate"
 

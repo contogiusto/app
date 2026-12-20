@@ -36,6 +36,7 @@ Raggi: 8, 12 (`--r-md`, bottoni e campi), 18 (card), 26, pillola per i chip. Bor
 - **Elementi premibili** `.pressable`: bordo accento e sollevamento in hover (solo puntatore preciso), `scale(.985)` in pressione.
 - **Finestre modali** `.modal-backdrop` / `.modal-panel`: al centro su desktop, *bottom sheet* con maniglia su telefono (≤ 560 px). Il pannello del cameriere scorre da destra.
 - **Barre** `.glass` (intestazioni, navigazione in basso): superficie traslucida con sfocatura.
+- **Barra dello staff** `.staff-bar` (`staff/StaffLayout.tsx` + `staff/staff.css`, uguale per ristoratore, cameriere e admin centrale): su una riga sopra 1100 px; sotto, le `actions` (es. `.admin-nav`) vanno su una riga propria a tutta larghezza e scorrono in orizzontale; sotto 560 px «Password» ed «Esci» diventano pulsanti solo icona da 44 px (il testo resta per i lettori di schermo) e titolo e nome utente si troncano coi puntini. Le schermate non aggiungono regole proprie per la barra.
 - **Marchio** `ui/Logo.tsx` (tondo diviso a metà) e `public/favicon.svg`.
 
 ## Movimento
