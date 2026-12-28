@@ -129,6 +129,9 @@ describe('elenco', () => {
     await userEvent.click(button)
     expect(mocks.reservations.confirm).toHaveBeenCalledWith(1)
     expect(await screen.findByRole('button', { name: 'Disdici' })).toBeInTheDocument()
+    const status = screen.getByText('Prenotazione di Anna Russo confermata.')
+    expect(status.closest('[role=status]')).not.toBeNull()
+    expect(document.activeElement).toContainElement(status) // il focus non torna a inizio pagina
   })
 
   it('il rifiuto chiede conferma e manda il messaggio', async () => {
@@ -144,12 +147,25 @@ describe('elenco', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   })
 
-  it('se il cliente ha annullato nel frattempo lo dice e rilegge l’elenco', async () => {
+  it('se il cliente ha annullato nel frattempo lo dice, anche se la riga si sposta', async () => {
     mocks.reservations.confirm.mockRejectedValue(new ApiError(409, 'Il cliente ha annullato questa prenotazione'))
     renderAt(WAITER, 'WAITER')
-    await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Il cliente ha annullato')
-    await waitFor(() => expect(mocks.reservations.list.mock.calls.length).toBeGreaterThan(1))
+    const button = await screen.findByRole('button', { name: 'Conferma' })
+    mocks.reservations.list.mockResolvedValue([booking({ status: 'CANCELLED' })])
+    await userEvent.click(button)
+    expect(await screen.findByText('Annullata dal cliente')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Anna Russo: Il cliente ha annullato')
+  })
+
+  it('un rifiuto arrivato tardi resta spiegato nella finestra', async () => {
+    mocks.reservations.reject.mockRejectedValue(new ApiError(409, 'Questa prenotazione è già confermata'))
+    renderAt(WAITER, 'WAITER')
+    await userEvent.click(await screen.findByRole('button', { name: 'Rifiuta' }))
+    mocks.reservations.list.mockResolvedValue([booking({ status: 'CONFIRMED' })])
+    const dialog = screen.getByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rifiuta' }))
+    expect(await screen.findByText('Confermata')).toBeInTheDocument()
+    expect(within(screen.getByRole('alertdialog')).getByRole('alert')).toHaveTextContent('già confermata')
   })
 
   it('scadute e nota rimossa: nessuna azione', async () => {
@@ -194,6 +210,14 @@ describe('orari e limiti', () => {
       max_advance_days: 60,
       windows: [0, 1, 2, 3, 4, 5].map((weekday) => ({ weekday, first_time: '19:00', last_time: '22:30' })),
     })
+  })
+
+  it('non parte dai valori in cache: aspetta quelli attuali', async () => {
+    renderAt(ADMIN, 'ADMIN')
+    const link = await screen.findByRole('link', { name: 'Orari e limiti' })
+    mocks.reservations.settings.mockResolvedValue({ ...SETTINGS, max_people: 12 })
+    await userEvent.click(link)
+    expect(await screen.findByLabelText('Persone al massimo')).toHaveValue(12)
   })
 
   it('mostra l’errore del server', async () => {

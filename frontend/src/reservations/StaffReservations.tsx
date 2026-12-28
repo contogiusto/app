@@ -5,6 +5,7 @@ import { Modal } from '../admin/Modal'
 import { ErrorNote, SectionHeader } from '../admin/parts'
 import { api, type StaffReservation } from '../api/client'
 import { Icon } from '../ui/Icon'
+import { Outcome } from './Outcome'
 import { byDay, peopleLabel, relativeDayLabel } from './dates'
 import {
   useRefreshReservations,
@@ -13,6 +14,7 @@ import {
   useStaffReservations,
 } from './queries'
 import { StatusChip } from './StatusChip'
+import { type Report, useOutcome } from './useOutcome'
 import './reservations.css'
 
 const REASON_MAX = 300
@@ -23,6 +25,10 @@ export function StaffReservations({ settingsPath }: { settingsPath?: string }) {
   const list = useStaffReservations(scope)
   const summary = useReservationSummary()
   const settings = useReservationSettings()
+  const { message, report, clear } = useOutcome()
+  // La finestra sta qui e non nella riga: se nel frattempo un collega risponde, la riga si
+  // sposta ma chi sta scrivendo il messaggio non lo perde.
+  const [dialog, setDialog] = useState<Dialog | null>(null)
 
   const pending = list.data?.filter((r) => r.status === 'PENDING') ?? []
   const rest = list.data?.filter((r) => r.status !== 'PENDING') ?? []
@@ -52,6 +58,7 @@ export function StaffReservations({ settingsPath }: { settingsPath?: string }) {
           {settingsPath ? <Link to={settingsPath}>Imposta gli orari</Link> : 'Li imposta il ristoratore.'}
         </p>
       )}
+      <Outcome message={message} onClose={clear} />
       <div className="res-tabs" role="group" aria-label="Periodo">
         <button type="button" aria-pressed={scope === 'upcoming'} onClick={() => setScope('upcoming')}>
           Da oggi
@@ -78,7 +85,7 @@ export function StaffReservations({ settingsPath }: { settingsPath?: string }) {
           </h3>
           <ul className="res-list">
             {pending.map((r) => (
-              <Row key={r.id} reservation={r} showDay />
+              <Row key={r.id} reservation={r} showDay report={report} ask={setDialog} />
             ))}
           </ul>
         </section>
@@ -98,25 +105,40 @@ export function StaffReservations({ settingsPath }: { settingsPath?: string }) {
             </h3>
             <ul className="res-list">
               {group.items.map((r) => (
-                <Row key={r.id} reservation={r} />
+                <Row key={r.id} reservation={r} report={report} ask={setDialog} />
               ))}
             </ul>
           </section>
         )
       })}
+      {dialog && <ReasonDialog {...dialog} report={report} onClose={() => setDialog(null)} />}
     </div>
   )
 }
 
-function Row({ reservation: r, showDay = false }: { reservation: StaffReservation; showDay?: boolean }) {
+type Dialog = { reservation: StaffReservation; action: 'reject' | 'revoke' }
+const nameOf = (r: StaffReservation) => r.name ?? 'Cliente eliminato'
+
+function Row({
+  reservation: r,
+  showDay = false,
+  report,
+  ask,
+}: {
+  reservation: StaffReservation
+  showDay?: boolean
+  report: Report
+  ask: (dialog: Dialog) => void
+}) {
   const refresh = useRefreshReservations()
-  const [dialog, setDialog] = useState<'reject' | 'revoke' | null>(null)
-  // Anche in caso di errore si rilegge: di solito qualcun altro ha appena cambiato lo stato.
+  const name = nameOf(r)
   const confirm = useMutation({
     mutationFn: () => api.staff.reservations.confirm(r.id),
+    onSuccess: () => report({ ok: true, text: `Prenotazione di ${name} confermata.` }),
+    onError: (error) => report({ ok: false, text: `${name}: ${error.message}` }),
+    // Anche in caso di errore si rilegge: di solito qualcun altro ha appena cambiato lo stato.
     onSettled: refresh,
   })
-  const name = r.name ?? 'Cliente eliminato'
 
   return (
     <li className="card res-row" aria-label={`${name}, ${relativeDayLabel(r.date)} alle ${r.time}`}>
@@ -152,54 +174,51 @@ function Row({ reservation: r, showDay = false }: { reservation: StaffReservatio
             <strong>Il vostro messaggio:</strong> {r.reason}
           </p>
         )}
-        {confirm.isError && <ErrorNote>{confirm.error.message}</ErrorNote>}
         {r.open && r.status === 'PENDING' && (
           <div className="res-actions" style={{ marginTop: 12 }}>
             <button type="button" className="btn" disabled={confirm.isPending} onClick={() => confirm.mutate()}>
               <Icon name="check" size={17} /> {confirm.isPending ? 'Un momento…' : 'Conferma'}
             </button>
-            <button type="button" className="btn btn--ghost" onClick={() => setDialog('reject')}>
+            <button type="button" className="btn btn--ghost" onClick={() => ask({ reservation: r, action: 'reject' })}>
               Rifiuta
             </button>
           </div>
         )}
         {r.open && r.status === 'CONFIRMED' && (
           <div className="res-actions" style={{ marginTop: 12 }}>
-            <button type="button" className="btn btn--ghost" onClick={() => setDialog('revoke')}>
+            <button type="button" className="btn btn--ghost" onClick={() => ask({ reservation: r, action: 'revoke' })}>
               Disdici
             </button>
           </div>
         )}
       </div>
-      {dialog && <ReasonDialog reservation={r} action={dialog} onClose={() => setDialog(null)} />}
     </li>
   )
 }
 
 const DIALOG = {
-  reject: { title: 'Rifiutare la richiesta?', submit: 'Rifiuta', run: api.staff.reservations.reject },
-  revoke: { title: 'Disdire la prenotazione?', submit: 'Disdici', run: api.staff.reservations.revoke },
+  reject: { title: 'Rifiutare la richiesta?', submit: 'Rifiuta', done: 'rifiutata', run: api.staff.reservations.reject },
+  revoke: { title: 'Disdire la prenotazione?', submit: 'Disdici', done: 'disdetta', run: api.staff.reservations.revoke },
 }
 
 function ReasonDialog({
   reservation: r,
   action,
+  report,
   onClose,
-}: {
-  reservation: StaffReservation
-  action: 'reject' | 'revoke'
-  onClose: () => void
-}) {
-  const { title, submit, run } = DIALOG[action]
+}: Dialog & { report: Report; onClose: () => void }) {
+  const { title, submit, done, run } = DIALOG[action]
   const refresh = useRefreshReservations()
   const [reason, setReason] = useState('')
   const mutation = useMutation({
     mutationFn: () => run(r.id, reason.trim()),
-    onSuccess: async () => {
-      await refresh()
+    onSuccess: () => {
       onClose()
+      report({ ok: true, text: `Prenotazione di ${nameOf(r)} ${done}.` })
+      return refresh()
     },
-    onError: refresh,
+    // Senza attendere la rilettura: l'errore si mostra subito, nella finestra ancora aperta.
+    onError: () => void refresh(),
   })
   return (
     <Modal title={title} role="alertdialog" onClose={onClose}>
@@ -210,7 +229,7 @@ function ReasonDialog({
         }}
       >
         <p style={{ color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 16 }}>
-          {r.name ?? 'Cliente eliminato'}, {peopleLabel(r.people)}, {relativeDayLabel(r.date).toLowerCase()} alle{' '}
+          {nameOf(r)}, {peopleLabel(r.people)}, {relativeDayLabel(r.date).toLowerCase()} alle{' '}
           {r.time}. Non si può tornare indietro.
         </p>
         <label className="field-label" htmlFor="res-reason">

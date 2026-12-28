@@ -1,10 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ErrorNote } from '../account/parts'
 import { Modal } from '../admin/Modal'
 import type { Reservation } from '../api/client'
 import { peopleLabel, relativeDayLabel } from './dates'
+import type { Report } from './useOutcome'
 import { StatusChip } from './StatusChip'
 import './reservations.css'
 
@@ -14,23 +14,34 @@ type Props = {
   removeNote: () => Promise<Reservation>
   /** Dopo un annullo, una nota tolta o un conflitto: chi mostra la scheda rilegge i dati. */
   onChanged: () => unknown
+  /** Esito da mostrare fuori dalla scheda, che può spostarsi o cambiare. */
+  report: Report
   /** Livello del titolo: dipende dalla pagina che contiene la scheda. */
   heading?: 'h2' | 'h3'
 }
 
 /** La prenotazione vista da chi l'ha fatta, con «Annulla» e «Togli la nota». */
-export function CustomerReservation({ reservation: r, cancel, removeNote, onChanged, heading: Title = 'h2' }: Props) {
+export function CustomerReservation({ reservation: r, cancel, removeNote, onChanged, report, heading: Title = 'h2' }: Props) {
   const [asking, setAsking] = useState(false)
   const cancelling = useMutation({
     mutationFn: cancel,
-    // Anche in caso di errore: di solito il ristorante ha appena cambiato lo stato.
-    onSettled: () => {
+    onSuccess: () => {
       setAsking(false)
-      return onChanged()
+      report({ ok: true, text: 'Prenotazione annullata.' })
     },
+    onError: (error) => {
+      setAsking(false)
+      report({ ok: false, text: error.message })
+    },
+    // Anche in caso di errore: di solito il ristorante ha appena cambiato lo stato.
+    onSettled: () => onChanged(),
   })
-  const removing = useMutation({ mutationFn: removeNote, onSettled: () => onChanged() })
-  const error = cancelling.error ?? removing.error
+  const removing = useMutation({
+    mutationFn: removeNote,
+    onSuccess: () => report({ ok: true, text: 'Nota tolta: il ristorante non la vede più.' }),
+    onError: (error) => report({ ok: false, text: error.message }),
+    onSettled: () => onChanged(),
+  })
 
   return (
     <article className="card res-card">
@@ -74,7 +85,6 @@ export function CustomerReservation({ reservation: r, cancel, removeNote, onChan
           </div>
         </div>
       )}
-      {error && <ErrorNote>{error.message}</ErrorNote>}
       {r.can_cancel && (
         <button type="button" className="btn btn--ghost" style={{ marginTop: 14 }} onClick={() => setAsking(true)}>
           Annulla la prenotazione

@@ -4,13 +4,16 @@ import { ErrorNote } from '../account/parts'
 import { api, type Reservation } from '../api/client'
 import { Icon } from '../ui/Icon'
 import { CustomerReservation } from './CustomerReservation'
+import { Outcome } from './Outcome'
 import { SLOW_POLL_MS, pollEvery } from './queries'
+import { useOutcome } from './useOutcome'
 import './reservations.css'
 
 /** /customer/reservations: le prenotazioni fatte con l'account, in tutti i ristoranti. */
 export function MyReservations() {
   const { session } = useAccount()
   const client = useQueryClient()
+  const { message, report, clear } = useOutcome()
   const queryKey = ['customer', 'reservations', session?.customer.id ?? null]
   const reservations = useQuery({
     queryKey,
@@ -27,6 +30,7 @@ export function MyReservations() {
       <li key={r.id}>
         <CustomerReservation
           reservation={r}
+          report={report}
           heading="h3"
           cancel={() => api.customer.cancelReservation(r.id)}
           removeNote={() => api.customer.removeReservationNote(r.id)}
@@ -43,6 +47,7 @@ export function MyReservations() {
       <p style={{ color: 'var(--text-2)', fontSize: 14.5, marginBottom: 20 }}>
         Quelle inviate mentre eri collegato. Restano qui fino a 30 giorni dopo la data.
       </p>
+      <Outcome message={message} onClose={clear} />
       {reservations.isPending && <p role="status">Caricamento…</p>}
       {reservations.isError && !reservations.data && (
         <>

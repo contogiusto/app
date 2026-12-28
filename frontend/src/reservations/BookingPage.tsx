@@ -80,8 +80,8 @@ function BookingForm({ slug, days, maxPeople }: { slug: string; days: string[]; 
   const navigate = useNavigate()
   const client = useQueryClient()
   const [people, setPeople] = useState(Math.min(2, maxPeople))
-  const [date, setDate] = useState('')
-  const [time, setTime] = useState('')
+  const [chosenDate, setDate] = useState('')
+  const [chosenTime, setTime] = useState('')
   const [name, setName] = useState(customer ? `${customer.first_name} ${customer.last_name}` : '')
   const [email, setEmail] = useState(customer?.email ?? '')
   const [phone, setPhone] = useState('')
@@ -89,12 +89,15 @@ function BookingForm({ slug, days, maxPeople }: { slug: string; days: string[]; 
   const [consent, setConsent] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
 
+  // Le scelte si rileggono dopo un rifiuto: ciò che non c'è più non vale come scelto.
+  const date = days.includes(chosenDate) ? chosenDate : ''
   const times = useQuery({
     queryKey: ['booking', slug, 'times', date],
     queryFn: () => api.reservations.times(slug, date),
     enabled: date !== '',
     retry: noRetryOn4xx,
   })
+  const time = times.data?.times.includes(chosenTime) ? chosenTime : ''
   const hasNote = note.trim() !== ''
 
   const send = useMutation({

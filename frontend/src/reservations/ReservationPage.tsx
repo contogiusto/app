@@ -8,7 +8,9 @@ import { Icon } from '../ui/Icon'
 import { CenterMessage } from '../ui/layout'
 import { Logo } from '../ui/Logo'
 import { CustomerReservation } from './CustomerReservation'
+import { Outcome } from './Outcome'
 import { SLOW_POLL_MS, pollEvery } from './queries'
+import { useOutcome } from './useOutcome'
 
 /**
  * `/prenotazione#token=…`: la prenotazione dal link personale (dopo l'invio o dall'email). A
@@ -22,6 +24,7 @@ export function ReservationPage() {
   const { session } = useAccount()
   const client = useQueryClient()
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
+  const { message, report, clear } = useOutcome()
   const queryKey = ['reservation', token]
   const reservation = useQuery({
     queryKey,
@@ -60,7 +63,9 @@ export function ReservationPage() {
       <main className="res-page">
         <Logo size={40} />
         <h1 className="display res-title">{justSent ? 'Richiesta inviata' : 'La tua prenotazione'}</h1>
+        <Outcome message={message} onClose={clear} />
         <CustomerReservation
+          report={report}
           reservation={reservation.data}
           cancel={() => api.reservations.cancel(token)}
           removeNote={() => api.reservations.removeNote(token)}

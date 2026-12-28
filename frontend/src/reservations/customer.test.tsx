@@ -116,9 +116,14 @@ describe('richiesta di prenotazione', () => {
     renderApp(URL_PRENOTA)
     await chooseSlot()
     await userEvent.type(screen.getByLabelText('Telefono'), '333 1234567')
+    vi.mocked(api.reservations.times).mockResolvedValue({ times: ['21:00'] })
     await userEvent.click(screen.getByRole('button', { name: 'Invia la richiesta' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('non è più disponibile')
-    await waitFor(() => expect(api.reservations.times).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: '20:30' })).toBeNull())
+    // L'orario sparito non resta scelto di nascosto.
+    await userEvent.click(screen.getByRole('button', { name: 'Invia la richiesta' }))
+    expect(api.reservations.create).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Scegli un orario')).toBeInTheDocument()
   })
 
   it('modulo spento e orari non impostati si spiegano, senza modulo da compilare', async () => {
@@ -194,6 +199,20 @@ describe('area del cliente', () => {
     await userEvent.click(within(next).getByRole('button', { name: 'Annulla la prenotazione' }))
     await userEvent.click(screen.getByRole('button', { name: 'Sì, annulla' }))
     expect(api.customer.cancelReservation).toHaveBeenCalledWith(2)
+  })
+
+  it('annullo arrivato tardi: il motivo resta anche se la scheda si sposta', async () => {
+    loginAsAnna()
+    vi.spyOn(api.customer, 'reservations').mockResolvedValue([reservation()])
+    vi.spyOn(api.customer, 'cancelReservation').mockRejectedValue(
+      new ApiError(409, 'Questa prenotazione è già stata rifiutata'),
+    )
+    renderApp('/customer/reservations')
+    await userEvent.click(await screen.findByRole('button', { name: 'Annulla la prenotazione' }))
+    vi.mocked(api.customer.reservations).mockResolvedValue([reservation({ status: 'REJECTED', can_cancel: false })])
+    await userEvent.click(screen.getByRole('button', { name: 'Sì, annulla' }))
+    expect(await screen.findByText('Rifiutata dal ristorante')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('già stata rifiutata')
   })
 
   it('stato vuoto', async () => {

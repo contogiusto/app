@@ -22,15 +22,19 @@ const withKey = (w: Window): Row => ({ ...w, key: nextKey++ })
 /** Orari prenotabili e limiti del locale (solo ristoratore). */
 export function SettingsScreen({ backTo }: { backTo: string }) {
   const settings = useReservationSettings()
+  // Il modulo copia i valori quando si apre: con quelli in cache (dall'elenco, magari vecchi) un
+  // salvataggio cancellerebbe le modifiche fatte intanto da un altro. Si aspetta la rilettura.
+  const [openedAt] = useState(() => Date.now())
+  const fresh = settings.data && settings.dataUpdatedAt >= openedAt ? settings.data : null
   return (
     <div className="res res-staff">
       <Link to={backTo}>← Prenotazioni</Link>
       <div style={{ marginTop: 14 }}>
         <SectionHeader title="Orari e limiti" sub="Le modifiche non toccano le prenotazioni già inviate." />
       </div>
-      {settings.isPending && <p role="status">Caricamento…</p>}
-      {settings.isError && !settings.data && <ErrorNote>{settings.error.message}</ErrorNote>}
-      {settings.data && <SettingsForm initial={settings.data} />}
+      {!fresh && !settings.isError && <p role="status">Caricamento…</p>}
+      {settings.isError && !fresh && <ErrorNote>{settings.error.message}</ErrorNote>}
+      {fresh && <SettingsForm initial={fresh} />}
     </div>
   )
 }

@@ -172,7 +172,8 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
         <p>
           Chi lavora in un locale (cameriere, admin) ha un accesso con nome utente, password (solo
           come <em>hash</em>), ruolo e ristorante, creato dal locale. Registriamo quali ordini ha
-          inserito, per i conti del ristorante. Il titolare di questi dati è il ristorante; per
+          inserito, per i conti del ristorante, e chi ha risposto a ogni prenotazione, fino a 30 giorni
+          dopo la data prenotata. Il titolare di questi dati è il ristorante; per
           modificarli o cancellarli rivolgiti a lui.
         </p>
       </main>
