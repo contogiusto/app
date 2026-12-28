@@ -1061,6 +1061,11 @@
             "title": "Name",
             "type": "string"
           },
+          "reservations_enabled": {
+            "default": false,
+            "title": "Reservations Enabled",
+            "type": "boolean"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -1257,6 +1262,461 @@
         "title": "QuoteOut",
         "type": "object"
       },
+      "ReservationCreatedOut": {
+        "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "restaurant_name": {
+            "title": "Restaurant Name",
+            "type": "string"
+          },
+          "restaurant_slug": {
+            "title": "Restaurant Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "restaurant_name",
+          "restaurant_slug",
+          "people",
+          "date",
+          "time",
+          "status",
+          "name",
+          "email",
+          "phone",
+          "note",
+          "reason",
+          "can_cancel",
+          "token"
+        ],
+        "title": "ReservationCreatedOut",
+        "type": "object"
+      },
+      "ReservationDaysOut": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "max_people": {
+            "title": "Max People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_people",
+          "configured",
+          "days"
+        ],
+        "title": "ReservationDaysOut",
+        "type": "object"
+      },
+      "ReservationIn": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "note_consent": {
+            "default": false,
+            "title": "Note Consent",
+            "type": "boolean"
+          },
+          "people": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "People",
+            "type": "integer"
+          },
+          "phone": {
+            "maxLength": 30,
+            "minLength": 6,
+            "pattern": "^\\+?[0-9][0-9 ./()\\-]+$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "time": {
+            "pattern": "^([01]\\d|2[0-3]):(00|15|30|45)$",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "people",
+          "date",
+          "time",
+          "name",
+          "email",
+          "phone"
+        ],
+        "title": "ReservationIn",
+        "type": "object"
+      },
+      "ReservationOut": {
+        "description": "La prenotazione vista da chi l'ha fatta.",
+        "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "restaurant_name": {
+            "title": "Restaurant Name",
+            "type": "string"
+          },
+          "restaurant_slug": {
+            "title": "Restaurant Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "restaurant_name",
+          "restaurant_slug",
+          "people",
+          "date",
+          "time",
+          "status",
+          "name",
+          "email",
+          "phone",
+          "note",
+          "reason",
+          "can_cancel"
+        ],
+        "title": "ReservationOut",
+        "type": "object"
+      },
+      "ReservationReasonIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "ReservationReasonIn",
+        "type": "object"
+      },
+      "ReservationSettingsSchema": {
+        "properties": {
+          "max_advance_days": {
+            "maximum": 180.0,
+            "minimum": 1.0,
+            "title": "Max Advance Days",
+            "type": "integer"
+          },
+          "max_people": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max People",
+            "type": "integer"
+          },
+          "min_notice_hours": {
+            "maximum": 168.0,
+            "minimum": 0.0,
+            "title": "Min Notice Hours",
+            "type": "integer"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationWindowSchema"
+            },
+            "maxItems": 42,
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max_people",
+          "min_notice_hours",
+          "max_advance_days",
+          "windows"
+        ],
+        "title": "ReservationSettingsSchema",
+        "type": "object"
+      },
+      "ReservationSummaryOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "visible",
+          "pending"
+        ],
+        "title": "ReservationSummaryOut",
+        "type": "object"
+      },
+      "ReservationTimesOut": {
+        "properties": {
+          "times": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Times",
+            "type": "array"
+          }
+        },
+        "required": [
+          "times"
+        ],
+        "title": "ReservationTimesOut",
+        "type": "object"
+      },
+      "ReservationWindowSchema": {
+        "properties": {
+          "first_time": {
+            "pattern": "^([01]\\d|2[0-3]):(00|15|30|45)$",
+            "title": "First Time",
+            "type": "string"
+          },
+          "last_time": {
+            "pattern": "^([01]\\d|2[0-3]):(00|15|30|45)$",
+            "title": "Last Time",
+            "type": "string"
+          },
+          "weekday": {
+            "description": "0 = lunedì",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "first_time",
+          "last_time"
+        ],
+        "title": "ReservationWindowSchema",
+        "type": "object"
+      },
       "RestaurantIn": {
         "properties": {
           "name": {
@@ -1296,6 +1756,10 @@
             "title": "Name",
             "type": "string"
           },
+          "reservations_enabled": {
+            "title": "Reservations Enabled",
+            "type": "boolean"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -1310,6 +1774,7 @@
           "name",
           "slug",
           "active",
+          "reservations_enabled",
           "created_at",
           "users"
         ],
@@ -1341,6 +1806,17 @@
               }
             ],
             "title": "Name"
+          },
+          "reservations_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservations Enabled"
           },
           "slug": {
             "anyOf": [
@@ -1427,6 +1903,125 @@
         ],
         "title": "SessionStatus",
         "type": "string"
+      },
+      "StaffReservationOut": {
+        "description": "La prenotazione vista dal locale.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "note_removed": {
+            "title": "Note Removed",
+            "type": "boolean"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "people",
+          "date",
+          "time",
+          "status",
+          "name",
+          "email",
+          "phone",
+          "note",
+          "note_removed",
+          "reason",
+          "created_at",
+          "open"
+        ],
+        "title": "StaffReservationOut",
+        "type": "object"
       },
       "StaffUserIn": {
         "properties": {
@@ -2659,6 +3254,130 @@
         ]
       }
     },
+    "/api/customer/reservations": {
+      "get": {
+        "operationId": "le_mie_api_customer_reservations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationOut"
+                  },
+                  "title": "Response Le Mie Api Customer Reservations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Le Mie",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/customer/reservations/{reservation_id}/cancel": {
+      "post": {
+        "operationId": "annulla_mia_api_customer_reservations__reservation_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Annulla Mia",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/customer/reservations/{reservation_id}/note": {
+      "delete": {
+        "operationId": "togli_mia_nota_api_customer_reservations__reservation_id__note_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Togli Mia Nota",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
     "/api/customer/restaurants": {
       "get": {
         "description": "I ristoranti dove il cliente ha pagato (anche alla cassa), dall'ultimo visitato.",
@@ -3610,6 +4329,153 @@
         ]
       }
     },
+    "/api/public/reservation": {
+      "get": {
+        "operationId": "leggi_dal_link_api_public_reservation_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-reservation-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Reservation-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leggi Dal Link",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/public/reservation/cancel": {
+      "post": {
+        "operationId": "annulla_dal_link_api_public_reservation_cancel_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-reservation-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Reservation-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Annulla Dal Link",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/public/reservation/note": {
+      "delete": {
+        "operationId": "togli_nota_dal_link_api_public_reservation_note_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-reservation-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Reservation-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Togli Nota Dal Link",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
     "/api/public/restaurants/{slug}": {
       "get": {
         "operationId": "ristorante_pubblico_api_public_restaurants__slug__get",
@@ -3695,6 +4561,157 @@
         "summary": "Menu Pubblico",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/public/restaurants/{slug}/reservations": {
+      "post": {
+        "operationId": "prenota_api_public_restaurants__slug__reservations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Prenota",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/public/restaurants/{slug}/reservations/days": {
+      "get": {
+        "operationId": "giorni_api_public_restaurants__slug__reservations_days_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Giorni",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/public/restaurants/{slug}/reservations/times": {
+      "get": {
+        "operationId": "orari_api_public_restaurants__slug__reservations_times_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationTimesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Orari",
+        "tags": [
+          "reservations"
         ]
       }
     },
@@ -3994,6 +5011,320 @@
         "summary": "Anteprima",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/reservations": {
+      "get": {
+        "operationId": "elenco_api_reservations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "upcoming",
+              "enum": [
+                "upcoming",
+                "past"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaffReservationOut"
+                  },
+                  "title": "Response Elenco Api Reservations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Elenco",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/reservations/settings": {
+      "get": {
+        "operationId": "leggi_impostazioni_api_reservations_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationSettingsSchema"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leggi Impostazioni",
+        "tags": [
+          "reservations"
+        ]
+      },
+      "put": {
+        "operationId": "salva_impostazioni_api_reservations_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationSettingsSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationSettingsSchema"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Salva Impostazioni",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/reservations/summary": {
+      "get": {
+        "operationId": "riepilogo_api_reservations_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Riepilogo",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/reservations/{reservation_id}/confirm": {
+      "post": {
+        "operationId": "conferma_api_reservations__reservation_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Conferma",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/reservations/{reservation_id}/reject": {
+      "post": {
+        "operationId": "rifiuta_api_reservations__reservation_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rifiuta",
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/api/reservations/{reservation_id}/revoke": {
+      "post": {
+        "description": "Il locale disdice una prenotazione che aveva già confermato.",
+        "operationId": "disdici_api_reservations__reservation_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disdici",
+        "tags": [
+          "reservations"
         ]
       }
     },

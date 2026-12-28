@@ -199,6 +199,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customer/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Le Mie */
+        get: operations["le_mie_api_customer_reservations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customer/reservations/{reservation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annulla Mia */
+        post: operations["annulla_mia_api_customer_reservations__reservation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customer/reservations/{reservation_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Togli Mia Nota */
+        delete: operations["togli_mia_nota_api_customer_reservations__reservation_id__note_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customer/restaurants": {
         parameters: {
             query?: never;
@@ -470,6 +521,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/reservation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leggi Dal Link */
+        get: operations["leggi_dal_link_api_public_reservation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservation/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annulla Dal Link */
+        post: operations["annulla_dal_link_api_public_reservation_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservation/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Togli Nota Dal Link */
+        delete: operations["togli_nota_dal_link_api_public_reservation_note_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/restaurants/{slug}": {
         parameters: {
             query?: never;
@@ -496,6 +598,57 @@ export interface paths {
         };
         /** Menu Pubblico */
         get: operations["menu_pubblico_api_public_restaurants__slug__menu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/restaurants/{slug}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prenota */
+        post: operations["prenota_api_public_restaurants__slug__reservations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/restaurants/{slug}/reservations/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giorni */
+        get: operations["giorni_api_public_restaurants__slug__reservations_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/restaurants/{slug}/reservations/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orari */
+        get: operations["orari_api_public_restaurants__slug__reservations_times_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -574,6 +727,112 @@ export interface paths {
         get: operations["anteprima_api_public_tables__table_id__quote_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Elenco */
+        get: operations["elenco_api_reservations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leggi Impostazioni */
+        get: operations["leggi_impostazioni_api_reservations_settings_get"];
+        /** Salva Impostazioni */
+        put: operations["salva_impostazioni_api_reservations_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riepilogo */
+        get: operations["riepilogo_api_reservations_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{reservation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conferma */
+        post: operations["conferma_api_reservations__reservation_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{reservation_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rifiuta */
+        post: operations["rifiuta_api_reservations__reservation_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{reservation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disdici
+         * @description Il locale disdice una prenotazione che aveva già confermato.
+         */
+        post: operations["disdici_api_reservations__reservation_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1295,6 +1554,11 @@ export interface components {
         PublicRestaurantOut: {
             /** Name */
             name: string;
+            /**
+             * Reservations Enabled
+             * @default false
+             */
+            reservations_enabled: boolean;
             /** Slug */
             slug: string;
         };
@@ -1368,6 +1632,160 @@ export interface components {
             /** Shares */
             shares: number;
         };
+        /** ReservationCreatedOut */
+        ReservationCreatedOut: {
+            /** Can Cancel */
+            can_cancel: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Note */
+            note: string | null;
+            /** People */
+            people: number;
+            /** Phone */
+            phone: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Restaurant Name */
+            restaurant_name: string;
+            /** Restaurant Slug */
+            restaurant_slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "REVOKED" | "EXPIRED";
+            /** Time */
+            time: string;
+            /** Token */
+            token: string;
+        };
+        /** ReservationDaysOut */
+        ReservationDaysOut: {
+            /** Configured */
+            configured: boolean;
+            /** Days */
+            days: string[];
+            /** Max People */
+            max_people: number;
+        };
+        /** ReservationIn */
+        ReservationIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Note Consent
+             * @default false
+             */
+            note_consent: boolean;
+            /** People */
+            people: number;
+            /** Phone */
+            phone: string;
+            /** Time */
+            time: string;
+        };
+        /**
+         * ReservationOut
+         * @description La prenotazione vista da chi l'ha fatta.
+         */
+        ReservationOut: {
+            /** Can Cancel */
+            can_cancel: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Note */
+            note: string | null;
+            /** People */
+            people: number;
+            /** Phone */
+            phone: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Restaurant Name */
+            restaurant_name: string;
+            /** Restaurant Slug */
+            restaurant_slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "REVOKED" | "EXPIRED";
+            /** Time */
+            time: string;
+        };
+        /** ReservationReasonIn */
+        ReservationReasonIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ReservationSettingsSchema */
+        ReservationSettingsSchema: {
+            /** Max Advance Days */
+            max_advance_days: number;
+            /** Max People */
+            max_people: number;
+            /** Min Notice Hours */
+            min_notice_hours: number;
+            /** Windows */
+            windows: components["schemas"]["ReservationWindowSchema"][];
+        };
+        /** ReservationSummaryOut */
+        ReservationSummaryOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Pending */
+            pending: number;
+            /** Visible */
+            visible: boolean;
+        };
+        /** ReservationTimesOut */
+        ReservationTimesOut: {
+            /** Times */
+            times: string[];
+        };
+        /** ReservationWindowSchema */
+        ReservationWindowSchema: {
+            /** First Time */
+            first_time: string;
+            /** Last Time */
+            last_time: string;
+            /**
+             * Weekday
+             * @description 0 = lunedì
+             */
+            weekday: number;
+        };
         /** RestaurantIn */
         RestaurantIn: {
             /** Name */
@@ -1388,6 +1806,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Reservations Enabled */
+            reservations_enabled: boolean;
             /** Slug */
             slug: string;
             /** Users */
@@ -1399,6 +1819,8 @@ export interface components {
             active?: boolean | null;
             /** Name */
             name?: string | null;
+            /** Reservations Enabled */
+            reservations_enabled?: boolean | null;
             /** Slug */
             slug?: string | null;
         };
@@ -1427,6 +1849,47 @@ export interface components {
          * @enum {string}
          */
         SessionStatus: "OPEN" | "CLOSED";
+        /**
+         * StaffReservationOut
+         * @description La prenotazione vista dal locale.
+         */
+        StaffReservationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Note */
+            note: string | null;
+            /** Note Removed */
+            note_removed: boolean;
+            /** Open */
+            open: boolean;
+            /** People */
+            people: number;
+            /** Phone */
+            phone: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "REVOKED" | "EXPIRED";
+            /** Time */
+            time: string;
+        };
         /** StaffUserIn */
         StaffUserIn: {
             /** Password */
@@ -2054,6 +2517,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerPaymentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    le_mie_api_customer_reservations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"][];
+                };
+            };
+        };
+    };
+    annulla_mia_api_customer_reservations__reservation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    togli_mia_nota_api_customer_reservations__reservation_id__note_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
                 };
             };
             /** @description Validation Error */
@@ -2703,6 +3248,99 @@ export interface operations {
             };
         };
     };
+    leggi_dal_link_api_public_reservation_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-reservation-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    annulla_dal_link_api_public_reservation_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-reservation-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    togli_nota_dal_link_api_public_reservation_note_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-reservation-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ristorante_pubblico_api_public_restaurants__slug__get: {
         parameters: {
             query?: never;
@@ -2752,6 +3390,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MenuItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prenota_api_public_restaurants__slug__reservations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    giorni_api_public_restaurants__slug__reservations_days_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDaysOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    orari_api_public_restaurants__slug__reservations_times_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationTimesOut"];
                 };
             };
             /** @description Validation Error */
@@ -2896,6 +3633,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    elenco_api_reservations_get: {
+        parameters: {
+            query?: {
+                scope?: "upcoming" | "past";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReservationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leggi_impostazioni_api_reservations_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationSettingsSchema"];
+                };
+            };
+        };
+    };
+    salva_impostazioni_api_reservations_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationSettingsSchema"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationSettingsSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    riepilogo_api_reservations_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationSummaryOut"];
+                };
+            };
+        };
+    };
+    conferma_api_reservations__reservation_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rifiuta_api_reservations__reservation_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disdici_api_reservations__reservation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReservationOut"];
                 };
             };
             /** @description Validation Error */

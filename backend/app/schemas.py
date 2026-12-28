@@ -402,6 +402,7 @@ class PublicSessionOut(BaseModel):
 class PublicRestaurantOut(BaseModel):
     slug: str
     name: str
+    reservations_enabled: bool = False
 
 
 class PublicTableOut(BaseModel):
@@ -446,6 +447,7 @@ class RestaurantPatch(BaseModel):
     name: Nome | None = None
     slug: str | None = None
     active: bool | None = None
+    reservations_enabled: bool | None = None
 
     @field_validator("slug")
     @classmethod
@@ -458,6 +460,7 @@ class RestaurantOut(BaseModel):
     name: str
     slug: str
     active: bool
+    reservations_enabled: bool
     created_at: datetime
     users: int
 
@@ -582,3 +585,111 @@ class StatsOut(BaseModel):
     modes: list[StatsModeOut]
     methods: list[StatsMethodOut]
     customers: StatsCustomersOut
+
+
+# --- Prenotazioni (intent 0011, ADR 0007) -------------------------------------------------------
+# Date e orari sono in ora italiana, senza fuso: il browser non deve convertire nulla.
+
+StatoPrenotazione = Literal["PENDING", "CONFIRMED", "REJECTED", "CANCELLED", "REVOKED", "EXPIRED"]
+OrarioQuarto = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):(00|15|30|45)$")]
+Telefono = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=6, max_length=30, pattern=r"^\+?[0-9][0-9 ./()\-]+$"
+    ),
+]
+
+
+class ReservationDaysOut(BaseModel):
+    max_people: int
+    # Falso finché il locale non ha impostato nessuna fascia oraria.
+    configured: bool
+    days: list[date]
+
+
+class ReservationTimesOut(BaseModel):
+    times: list[str]
+
+
+class ReservationIn(BaseModel):
+    people: Annotated[int, Field(ge=1, le=100)]
+    date: date
+    time: OrarioQuarto
+    name: Nome
+    email: EmailStr
+    phone: Telefono
+    note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500)] = None
+    # Consenso a trattare i dati della nota (possono riguardare la salute): serve solo con la nota.
+    note_consent: bool = False
+
+    @field_validator("email")
+    @classmethod
+    def _email_minuscola(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class ReservationOut(BaseModel):
+    """La prenotazione vista da chi l'ha fatta."""
+
+    id: int
+    restaurant_name: str
+    restaurant_slug: str
+    people: int
+    date: date
+    time: str
+    status: StatoPrenotazione
+    name: str | None
+    email: str | None
+    phone: str | None
+    note: str | None
+    reason: str | None
+    can_cancel: bool
+
+
+class ReservationCreatedOut(ReservationOut):
+    token: str
+
+
+class StaffReservationOut(BaseModel):
+    """La prenotazione vista dal locale."""
+
+    id: int
+    people: int
+    date: date
+    time: str
+    status: StatoPrenotazione
+    # Nulli se il cliente ha eliminato l'account.
+    name: str | None
+    email: str | None
+    phone: str | None
+    note: str | None
+    # La nota c'era e il cliente l'ha tolta.
+    note_removed: bool
+    reason: str | None
+    created_at: datetime
+    # L'orario non è ancora passato: si può confermare, rifiutare o disdire secondo lo stato.
+    open: bool
+
+
+class ReservationSummaryOut(BaseModel):
+    enabled: bool
+    # La sezione si mostra: modulo acceso, oppure spento ma con prenotazioni ancora da gestire.
+    visible: bool
+    pending: int
+
+
+class ReservationReasonIn(BaseModel):
+    reason: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=300)] = None
+
+
+class ReservationWindowSchema(BaseModel):
+    weekday: Annotated[int, Field(ge=0, le=6, description="0 = lunedì")]
+    first_time: OrarioQuarto
+    last_time: OrarioQuarto
+
+
+class ReservationSettingsSchema(BaseModel):
+    max_people: Annotated[int, Field(ge=1, le=100)]
+    min_notice_hours: Annotated[int, Field(ge=0, le=168)]
+    max_advance_days: Annotated[int, Field(ge=1, le=180)]
+    windows: Annotated[list[ReservationWindowSchema], Field(max_length=42)]

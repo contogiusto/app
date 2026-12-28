@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from sqlalchemy import delete, distinct, func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import ratelimit
+from app import ratelimit, reservations
 from app.config import settings
 from app.deps import CurrentCustomer, DbSession
 from app.email import send_email
@@ -310,6 +310,7 @@ def elimina_account(data: DeleteAccountIn, customer: CurrentCustomer, db: DbSess
         .where(Payment.customer_id == customer.id)
         .values(customer_nickname=NOME_CLIENTE_ELIMINATO)
     )
+    reservations.anonimizza_cliente(db, customer.id, reservations.adesso())
     db.delete(customer)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

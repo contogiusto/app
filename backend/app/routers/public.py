@@ -57,7 +57,11 @@ def _ristorante_attivo(db: Session, slug: str) -> Restaurant:
 @restaurants_router.get("/{slug}")
 def ristorante_pubblico(slug: str, db: DbSession) -> PublicRestaurantOut:
     restaurant = _ristorante_attivo(db, slug)
-    return PublicRestaurantOut(slug=restaurant.slug, name=restaurant.name)
+    return PublicRestaurantOut(
+        slug=restaurant.slug,
+        name=restaurant.name,
+        reservations_enabled=restaurant.reservations_enabled,
+    )
 
 
 @restaurants_router.get("/{slug}/menu")
