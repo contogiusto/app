@@ -82,7 +82,7 @@ Ogni passaggio è permesso solo prima di `starts_at` e avviene in `app/reservati
 
 Gli ultimi tre leggono il token dall'header `X-Reservation-Token`. Token sbagliato, assente o anonimizzato: sempre lo stesso 404.
 
-**Cliente registrato** (in `customer.py`): `GET /api/customer/reservations`, `POST …/{id}/cancel`, `DELETE …/{id}/note`. Una prenotazione altrui è 404.
+**Cliente registrato** (anch'essi in `reservations_public.py`): `GET /api/customer/reservations`, `POST …/{id}/cancel`, `DELETE …/{id}/note`. Una prenotazione altrui è 404.
 
 **Staff** (`app/routers/reservations.py`, tutti filtrati per `RestaurantId`)
 
@@ -160,21 +160,21 @@ Codice nuovo in `src/reservations/`; stili con i token del tema e i componenti e
 
 ## Piano a task
 - [x] 1. ADR 0007 accettato, intent `in corso` — verifica: ok dell'utente.
-- [ ] 2. Modelli e migration — verifica: `alembic upgrade head`, `downgrade -1` e di nuovo `upgrade`; `test_models.py`.
-- [ ] 3. Giorni e orari prenotabili, prima i test (limiti, preavviso, più fasce, cambi d'ora) — verifica: `pytest tests/test_reservations.py`.
-- [ ] 4. Creazione e passaggi di stato, prima i test (tutta la tabella degli stati, scaduta, nota e consenso) — verifica: test verdi.
-- [ ] 5. Modulo e regole: `PATCH` dell'admin centrale, `GET/PUT settings`, `summary` — verifica: test di ruoli (403), modulo spento con prenotazioni future.
-- [ ] 6. Endpoint dello staff e casi in `test_tenancy.py` — verifica: togliendo il filtro per ristorante i test falliscono.
-- [ ] 7. Endpoint pubblici e del cliente, rate limit — verifica: test su 404 uniforme, 429 (fixture `orologio`), ospite mai collegato a un account con la stessa email.
-- [ ] 8. Email — verifica: test sui quattro testi, senza nome né nota; un errore di invio non cambia la risposta.
-- [ ] 9. Concorrenza: conferma e annullo insieme, conferma e rifiuto insieme — verifica: `test_concurrency.py`, che fallisce senza `FOR UPDATE`.
-- [ ] 10. Anonimizzazione, comando della CLI, workflow, eliminazione dell'account — verifica: test sul confine dei 30 giorni e sulle letture; avvio manuale del workflow dopo il merge.
-- [ ] 11. OpenAPI, tipi e `client.ts` — verifica: `test_openapi_sync`, `npm run build`.
-- [ ] 12. Piattaforma: interruttore — verifica: test di `PlatformApp`.
-- [ ] 13. Staff: elenco, azioni, regole, navigazione con contatore — verifica: test di schermata per ADMIN e WAITER.
-- [ ] 14. Cliente: prenotazione, pagina del link, area cliente — verifica: test di schermata (ospite, collegato, modulo spento, orari non impostati, nota senza consenso).
-- [ ] 15. `PrivacyPage`, finestra di eliminazione, `domain.md`, `CLAUDE.md`, `DESIGN.md` — verifica: rilettura incrociata con l'ADR 0007.
-- [ ] 16. Prova nel browser dello scenario dell'intent, su telefono e desktop, da tastiera; `impeccable audit` — verifica: schermate nella PR.
+- [x] 2. Modelli e migration — verifica: `alembic upgrade head`, `downgrade -1` e di nuovo `upgrade`; `test_models.py`.
+- [x] 3. Giorni e orari prenotabili, prima i test (limiti, preavviso, più fasce, cambi d'ora) — verifica: `pytest tests/test_reservations.py`.
+- [x] 4. Creazione e passaggi di stato, prima i test (tutta la tabella degli stati, scaduta, nota e consenso) — verifica: test verdi.
+- [x] 5. Modulo e regole: `PATCH` dell'admin centrale, `GET/PUT settings`, `summary` — verifica: test di ruoli (403), modulo spento con prenotazioni future.
+- [x] 6. Endpoint dello staff e casi in `test_tenancy.py` — verifica: togliendo il filtro per ristorante i test falliscono.
+- [x] 7. Endpoint pubblici e del cliente, rate limit — verifica: test su 404 uniforme, 429 (fixture `orologio`), ospite mai collegato a un account con la stessa email.
+- [x] 8. Email — verifica: test sui quattro testi, senza nome né nota; un errore di invio non cambia la risposta.
+- [x] 9. Concorrenza: conferma e annullo insieme, conferma e rifiuto insieme — verifica: `test_concurrency.py`, che fallisce senza `FOR UPDATE`.
+- [x] 10. Anonimizzazione, comando della CLI, workflow, eliminazione dell'account — verifica: test sul confine dei 30 giorni e sulle letture; avvio manuale del workflow dopo il merge.
+- [x] 11. OpenAPI, tipi e `client.ts` — verifica: `test_openapi_sync`, `npm run build`.
+- [x] 12. Piattaforma: interruttore — verifica: test di `PlatformApp`.
+- [x] 13. Staff: elenco, azioni, regole, navigazione con contatore — verifica: test di schermata per ADMIN e WAITER.
+- [x] 14. Cliente: prenotazione, pagina del link, area cliente — verifica: test di schermata (ospite, collegato, modulo spento, orari non impostati, nota senza consenso).
+- [x] 15. `PrivacyPage`, finestra di eliminazione, `domain.md`, `CLAUDE.md`, `DESIGN.md` — verifica: rilettura incrociata con l'ADR 0007.
+- [x] 16. Prova nel browser dello scenario dell'intent, su telefono e desktop, da tastiera; `impeccable audit` — verifica: schermate nella PR.
 
 I task 2-11 e 12-15 possono essere due PR: la prima non cambia nulla di visibile.
 
@@ -189,3 +189,9 @@ I task 2-11 e 12-15 possono essere due PR: la prima non cambia nulla di visibile
 | E. Email | task 8; invio vero solo con Resend configurato |
 | F. Dati personali e abusi | task 7, 10, 15 |
 | Trasversali | task 2, 11, 15, 16 e controlli della CI |
+
+### Esito (2026-12-28)
+- Backend 568 test, frontend 466, lint, formattazione e build verdi. Senza `FOR UPDATE`, senza filtro per ristorante o senza il blocco sul cliente i test dedicati falliscono.
+- Scenario dell'intent provato nel browser a 320, 375 e 1280 px, con conferma e rifiuto; contrasto (≥ 4,5:1), bersagli da 44 px e larghezza misurati sulle schermate di prenotazione, elenco dello staff e area cliente.
+- La revisione ha aggiunto: esito delle azioni sopra l'elenco (le righe si spostano), valori delle query nascosti negli errori del DB, blocco sul cliente durante l'eliminazione dell'account.
+- **Non provati**: l'invio vero delle email (serve Resend) e il workflow `anonymize-reservations.yml` (si avvia a mano dopo il merge; il comando è stato provato in locale).
