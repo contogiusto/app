@@ -6,7 +6,7 @@ const TBD = 'da indicare'
 
 /**
  * `/privacy`: informativa sui dati dell'account cliente. Descrive ciò che l'app fa davvero (vedi
- * `backend/app/models.py` e `routers/customer.py`): se il comportamento cambia, va aggiornata.
+ * `backend/app/models.py`, `routers/customer.py` e, per le prenotazioni, `reservations.py`): se il comportamento cambia, va aggiornata.
  * I dati del titolare vengono da `privacyConfig.ts`.
  */
 export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: PrivacyConfig }) {
@@ -18,8 +18,9 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
           Informativa sulla privacy
         </h1>
         <p>
-          Riguarda i dati dell’<strong>account cliente</strong> di Conto Giusto. Se paghi al tavolo
-          come ospite, senza account, non registriamo alcun dato che ti identifichi.
+          Riguarda i dati dell’<strong>account cliente</strong> di Conto Giusto e delle{' '}
+          <strong>prenotazioni</strong>, anche senza account. Se paghi al tavolo come ospite non
+          registriamo alcun dato che ti identifichi.
         </p>
         <p>Ultimo aggiornamento: {config.updatedAt || TBD}.</p>
 
@@ -75,6 +76,40 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
           </li>
         </ul>
 
+        <h2>Prenotazioni</h2>
+        <p>
+          Quando chiedi un tavolo raccogliamo nome, email, telefono, numero di persone, data e ora.
+          Li usiamo per gestire la tua richiesta e per scriverti la risposta (base giuridica:
+          l’esecuzione del servizio che chiedi). Li vedono solo tu e chi lavora nel ristorante che
+          hai scelto; non li usiamo per pubblicità.
+        </p>
+        <ul>
+          <li>
+            <strong>Nota facoltativa:</strong> se scrivi allergie, intolleranze o altre
+            informazioni sulla salute, le trattiamo solo con il tuo <strong>consenso esplicito</strong>,
+            che dai con la casella accanto alla nota. Puoi revocarlo in ogni momento con “Togli la
+            nota”, senza annullare la prenotazione. Il testo della nota non viene mai spedito via email.
+          </li>
+          <li>
+            <strong>Link personale:</strong> chi ha il link della prenotazione può vederla e
+            annullarla. Non condividerlo.
+          </li>
+          <li>
+            <strong>Per quanto tempo:</strong> 30 giorni dopo la data prenotata cancelliamo nome,
+            email, telefono, nota, messaggi del ristorante e il link. Restano solo dati anonimi:
+            ristorante, persone, data ed esito.
+          </li>
+          <li>
+            <strong>Prima della scadenza:</strong> se elimini l’account annulliamo le prenotazioni
+            future fatte con l’account e ne cancelliamo subito i dati. Se hai prenotato senza
+            account, scrivi al titolare.
+          </li>
+          <li>
+            Per limitare gli invii ripetuti teniamo per circa un’ora un contatore associato
+            all’indirizzo IP e all’email.
+          </li>
+        </ul>
+
         <h2>Perché li usiamo</h2>
         <p>
           Per creare e gestire il tuo account, per mostrarti lo storico dei tuoi pagamenti e per
@@ -120,7 +155,7 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
             Database: Neon (PostgreSQL), regione: {config.databaseRegion || TBD}.
           </li>
           <li>
-            Invio delle email (solo per il recupero della password): Resend, con sede negli Stati
+            Invio delle email (recupero della password e prenotazioni): Resend, con sede negli Stati
             Uniti. Riceve il tuo indirizzo email e il testo del messaggio.
           </li>
         </ul>

@@ -43,6 +43,7 @@ describe('informativa sulla privacy', () => {
     renderPage()
     for (const title of [
       'Quali dati raccogliamo',
+      'Prenotazioni',
       'Perché li usiamo',
       'Per quanto tempo li conserviamo',
       'I tuoi diritti',

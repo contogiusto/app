@@ -31,6 +31,7 @@ const restaurant = (over: Partial<Restaurant> = {}): Restaurant => ({
   name: 'Da Gino',
   slug: 'da-gino',
   active: true,
+  reservations_enabled: false,
   created_at: '2026-11-18T10:00:00Z',
   users: 2,
   ...over,
@@ -206,5 +207,21 @@ describe('dettaglio di un ristorante', () => {
   it('un ristorante inesistente riporta all’elenco', async () => {
     renderAt('/piattaforma/999')
     expect(await screen.findByRole('heading', { name: 'Ristoranti' })).toBeInTheDocument()
+  })
+})
+
+describe('modulo prenotazioni', () => {
+  it('si accende e si spegne per il singolo ristorante', async () => {
+    mocks.platform.restaurants.mockResolvedValue([restaurant()])
+    mocks.platform.users.mockResolvedValue([])
+    mocks.platform.updateRestaurant.mockResolvedValue(restaurant({ reservations_enabled: true }))
+    renderAt('/piattaforma/1')
+    const toggle = await screen.findByRole('switch', { name: 'Accendi le prenotazioni' })
+    expect(toggle).not.toBeChecked()
+
+    mocks.platform.restaurants.mockResolvedValue([restaurant({ reservations_enabled: true })])
+    await userEvent.click(toggle)
+    expect(mocks.platform.updateRestaurant).toHaveBeenCalledWith(1, { reservations_enabled: true })
+    expect(await screen.findByRole('switch', { name: 'Spegni le prenotazioni' })).toBeChecked()
   })
 })

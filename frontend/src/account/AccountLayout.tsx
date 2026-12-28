@@ -8,9 +8,10 @@ import './account.css'
 
 const LINKS: { to: string; label: string; icon: IconName }[] = [
   { to: '/customer/home', label: 'Home', icon: 'table' },
+  { to: '/customer/reservations', label: 'Prenotazioni', icon: 'calendar' },
   { to: '/customer/history', label: 'Storico', icon: 'receipt' },
   { to: '/customer/profile', label: 'Profilo', icon: 'lock' },
-  { to: '/customer/scan', label: 'Scansiona QR', icon: 'qr' },
+  { to: '/customer/scan', label: 'Scansiona', icon: 'qr' },
 ]
 
 function Links({ label }: { label: string }) {

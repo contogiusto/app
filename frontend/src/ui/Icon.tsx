@@ -27,6 +27,12 @@ const PATHS = {
       <path d="M12 7v5l3.5 2" />
     </g>
   ),
+  calendar: (
+    <g>
+      <rect x="3" y="5" width="18" height="16" rx="2.5" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </g>
+  ),
   lock: (
     <g>
       <rect x="5" y="11" width="14" height="9" rx="2" />

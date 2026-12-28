@@ -210,6 +210,10 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
           <strong>Viene cancellato:</strong> il tuo nome, cognome, città, email, l’accesso con la
           password e gli eventuali link di recupero password. Non potrai più entrare.
         </p>
+        <p style={{ fontSize: 14.5, lineHeight: 1.5, marginBottom: 10 }}>
+          <strong>Prenotazioni:</strong> quelle future vengono annullate, anche se confermate, e da
+          tutte spariscono i tuoi dati e le note.
+        </p>
         <p style={{ fontSize: 14.5, lineHeight: 1.5, marginBottom: 16, color: 'var(--text-2)' }}>
           <strong>Resta:</strong> i pagamenti già fatti, ma non più collegati a te e con il nome
           sostituito da «Cliente eliminato»: servono al ristorante per i suoi conti e nelle sue

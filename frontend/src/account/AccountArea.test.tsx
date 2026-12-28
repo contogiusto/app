@@ -22,10 +22,10 @@ describe('guardia dell’area cliente', () => {
     renderApp('/customer/history')
     expect(await screen.findByRole('heading', { name: 'Storico' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Principale' })
-    for (const name of ['Home', 'Storico', 'Profilo', 'Scansiona QR']) {
+    for (const name of ['Home', 'Prenotazioni', 'Storico', 'Profilo', 'Scansiona']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
-    expect(within(nav).getByRole('link', { name: 'Scansiona QR' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Scansiona' })).toHaveAttribute(
       'href',
       '/customer/scan',
     )

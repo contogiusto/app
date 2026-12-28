@@ -1,5 +1,8 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useStaffBase } from '../staff/paths'
+import { ReservationsLink } from '../reservations/ReservationsLink'
+import { SettingsScreen } from '../reservations/SettingsScreen'
+import { StaffReservations } from '../reservations/StaffReservations'
 import { Icon } from '../ui/Icon'
 import { StaffLayout } from '../staff/StaffLayout'
 import './admin.css'
@@ -23,6 +26,7 @@ export default function AdminApp() {
           <NavLink to={`${base}/tables`}>
             <Icon name="qr" size={18} /> Tavoli &amp; QR
           </NavLink>
+          <ReservationsLink to={`${base}/reservations`} />
           <NavLink to={`${base}/users`}>
             <Icon name="users" size={18} /> Utenti
           </NavLink>
@@ -35,6 +39,11 @@ export default function AdminApp() {
       <Routes>
         <Route path="menu" element={<MenuScreen />} />
         <Route path="tables" element={<TablesScreen />} />
+        <Route
+          path="reservations"
+          element={<StaffReservations settingsPath={`${base}/reservations/settings`} />}
+        />
+        <Route path="reservations/settings" element={<SettingsScreen backTo={`${base}/reservations`} />} />
         <Route path="users" element={<UsersScreen />} />
         <Route path="stats" element={<StatsScreen />} />
         <Route path="*" element={<Navigate to={`${base}/menu`} replace />} />
