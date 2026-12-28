@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -222,7 +223,18 @@ class PaymentListOut(BaseModel):
 
 # --- Account dei clienti -------------------------------------------------------------------
 
-Nome = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+def _senza_nul(value: str) -> str:
+    """Postgres non accetta il carattere NUL nei testi: meglio un 422 di un errore del DB."""
+    if "\x00" in value:
+        raise ValueError("Carattere non valido")
+    return value
+
+
+SenzaNul = AfterValidator(_senza_nul)
+Nome = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), SenzaNul
+]
 
 
 def _citta_o_vuota(value: str | None) -> str | None:
@@ -415,7 +427,9 @@ class PublicTableOut(BaseModel):
 
 # ---------- admin centrale e gestione utenti ----------
 
-Nome = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Nome = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120), SenzaNul
+]
 Username = Annotated[
     str,
     StringConstraints(
@@ -618,7 +632,9 @@ class ReservationIn(BaseModel):
     name: Nome
     email: EmailStr
     phone: Telefono
-    note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500)] = None
+    note: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=500), SenzaNul] | None
+    ) = None
     # Consenso a trattare i dati della nota (possono riguardare la salute): serve solo con la nota.
     note_consent: bool = False
 
@@ -679,7 +695,9 @@ class ReservationSummaryOut(BaseModel):
 
 
 class ReservationReasonIn(BaseModel):
-    reason: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=300)] = None
+    reason: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=300), SenzaNul] | None
+    ) = None
 
 
 class ReservationWindowSchema(BaseModel):

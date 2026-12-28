@@ -10,12 +10,13 @@ from datetime import date, datetime, time
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, status
+from sqlalchemy import select
 
 from app import ratelimit, reservation_emails, reservations
 from app.config import settings
 from app.deps import CurrentCustomer, DbSession, OptionalCustomer
 from app.errors import NotFound
-from app.models import Reservation, Restaurant
+from app.models import Customer, Reservation, Restaurant
 from app.routers.public import _ristorante_attivo
 from app.schemas import (
     ReservationCreatedOut,
@@ -100,6 +101,17 @@ def prenota(
 ) -> ReservationCreatedOut:
     restaurant = _ristorante_attivo(db, slug)
     ora = reservations.adesso()
+    # Blocco condiviso con l'eliminazione dell'account: se è appena stato eliminato si prenota
+    # da ospite, se si elimina adesso aspetta questa prenotazione e la anonimizza.
+    customer_id = (
+        db.scalar(
+            select(Customer.id)
+            .where(Customer.id == customer.id)
+            .with_for_update(read=True, key_share=True)
+        )
+        if customer
+        else None
+    )
     r = reservations.crea(
         db,
         restaurant,
@@ -112,7 +124,7 @@ def prenota(
         phone=data.phone,
         note=data.note,
         note_consent=data.note_consent,
-        customer_id=customer.id if customer else None,
+        customer_id=customer_id,
     )
     # Si contano solo le richieste valide, prima di salvarle: correggere un errore non consuma
     # tentativi. Per email oltre che per IP, così non si usa il modulo per riempire una casella.

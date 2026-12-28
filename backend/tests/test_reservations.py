@@ -4,10 +4,12 @@ import re
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import reservations as logica
 from app.config import settings
+from app.db import SessionLocal
 from app.models import (
     Reservation,
     ReservationStatus,
@@ -587,3 +589,19 @@ def test_eliminare_l_account_annulla_e_cancella_i_dati(client, db, ora, staff, c
     assert righe[futura["id"]]["name"] is righe[passata["id"]]["phone"] is None
     assert righe[ospite["id"]]["name"] == "Anna Russo"  # l'ospite non è toccato
     assert client.get("/api/public/reservation", headers=_link(futura["token"])).status_code == 404
+
+
+# ---------- niente dati personali negli errori ----------
+
+
+@pytest.mark.parametrize("campo", ["name", "note"])
+def test_carattere_nul_rifiutato_prima_del_db(client, locale, campo):
+    corpo = {campo: "Noci\x00", "note_consent": True}
+    assert _prenota(client, **corpo).status_code == 422
+
+
+def test_un_errore_del_db_non_riporta_i_valori(engine):
+    # Il messaggio dell'eccezione finisce nel log del server.
+    with SessionLocal() as db, pytest.raises(SQLAlchemyError) as errore:
+        db.execute(text("SELECT 1 FROM tabella_inesistente WHERE nota = :n"), {"n": "celiachia"})
+    assert "celiachia" not in str(errore.value)

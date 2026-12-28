@@ -310,6 +310,9 @@ def elimina_account(data: DeleteAccountIn, customer: CurrentCustomer, db: DbSess
         .where(Payment.customer_id == customer.id)
         .values(customer_nickname=NOME_CLIENTE_ELIMINATO)
     )
+    # Il blocco aspetta le prenotazioni che questo account sta inviando: così si vedono e si
+    # anonimizzano anche quelle (test in test_concurrency.py).
+    db.execute(select(Customer.id).where(Customer.id == customer.id).with_for_update())
     reservations.anonimizza_cliente(db, customer.id, reservations.adesso())
     db.delete(customer)
     db.commit()
