@@ -1,7 +1,7 @@
 # 0011 — Prenotazioni (design)
 
 - **Intent:** [docs/intents/0011-prenotazioni.md](../intents/0011-prenotazioni.md)
-- **Stato:** approvato
+- **Stato:** realizzato
 - **ADR collegati:** [0007 — Dati personali delle prenotazioni](../adr/0007-dati-delle-prenotazioni.md) (accettata)
 
 ## Contesto

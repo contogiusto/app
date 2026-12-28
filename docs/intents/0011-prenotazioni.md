@@ -1,6 +1,6 @@
 # 0011 — Prenotazioni
 
-- **Stato:** in corso
+- **Stato:** completato
 - **Data:** 2026-12-28
 - **Design:** [docs/design/0011-prenotazioni.md](../design/0011-prenotazioni.md)
 - **PR:** (link, a lavoro finito)
