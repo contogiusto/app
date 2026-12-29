@@ -1,13 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { ApiError, api, type Room } from '../api/client'
-import { NO_ROOM_LABEL, tableCount } from '../staff/rooms'
+import { api, type Room } from '../api/client'
+import { existingRoom, roomIdOf, tableCount, type RoomKey } from '../staff/rooms'
 import { Modal } from './Modal'
+import { messageOf } from './messageOf'
 import { ErrorNote } from './parts'
+import { RoomSelect } from './RoomSelect'
 import { MAX_TABLES_AT_ONCE, parseTableNumber } from './tableNumbers'
-
-const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Qualcosa è andato storto: riprova'
 
 /** Un tavolo, oppure un intervallo di numeri (tutti o nessuno: lo decide il server). */
 export function NewTable({
@@ -24,11 +23,12 @@ export function NewTable({
   const [text, setText] = useState('')
   const [lastText, setLastText] = useState('')
   const [many, setMany] = useState(false)
-  const [room, setRoom] = useState(initialRoom === null ? '' : String(initialRoom))
+  const [chosen, setChosen] = useState<RoomKey>(initialRoom ?? 'none')
+  const room = existingRoom(chosen, rooms) ?? 'none'
   const [error, setError] = useState<string | null>(null)
   const create = useMutation({
     mutationFn: async ({ first, last }: { first: number; last: number | null }) => {
-      const roomId = room === '' ? null : Number(room)
+      const roomId = roomIdOf(room)
       if (last === null) await api.staff.tables.create(first, roomId)
       else await api.staff.tables.createMany(first, last, roomId)
       return last === null ? 1 : last - first + 1
@@ -120,22 +120,16 @@ export function NewTable({
             <label className="field-label" htmlFor="table-room">
               Sala
             </label>
-            <select
+            <RoomSelect
               id="table-room"
               className="field"
+              rooms={rooms}
               value={room}
-              onChange={(e) => {
-                setRoom(e.target.value)
+              onChange={(key) => {
+                setChosen(key)
                 edited()
               }}
-            >
-              <option value="">{NO_ROOM_LABEL}</option>
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
         <div style={{ marginTop: 14 }}>

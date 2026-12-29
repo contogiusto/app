@@ -270,6 +270,25 @@ describe('sale', () => {
     expect(shown()).toHaveLength(4)
   })
 
+  it('una modifica alle sale arriva col polling, e una sala sparita non torna a filtrare da sola', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await user.click(await screen.findByRole('radio', { name: 'Terrazza' }))
+    expect(shown()).toEqual(['1'])
+
+    // Il ristoratore elimina la Terrazza e rinomina l'altra sala.
+    const renamed = { ...inside, name: 'Salone' }
+    const after = inRooms.map((t) => ({ ...t, room: t.room?.id === 8 ? renamed : null }))
+    mocks.tables.mockResolvedValue(after)
+    expect(await screen.findByRole('radio', { name: /Salone/ }, { timeout: 6000 })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Tutte/ })).toBeChecked()
+    expect(shown()).toHaveLength(4)
+
+    mocks.tables.mockResolvedValue(inRooms)
+    expect(await screen.findByRole('radio', { name: 'Terrazza' }, { timeout: 6000 })).not.toBeChecked()
+    expect(shown()).toHaveLength(4)
+  }, 15_000)
+
   it('il tavolo aperto resta aperto anche se è fuori dal filtro', async () => {
     localStorage.setItem('cg:waiter-room', '7')
     renderAt('/waiter/table/2')

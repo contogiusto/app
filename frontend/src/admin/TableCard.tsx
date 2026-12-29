@@ -1,15 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ApiError, api, type StaffTable } from '../api/client'
+import { api, type StaffTable } from '../api/client'
 import { useQrUrl } from '../staff/useQrUrl'
 import { AdminIcon } from './icons'
 import { Modal } from './Modal'
+import { messageOf } from './messageOf'
 import { ErrorNote } from './parts'
 import { useSeen } from './useSeen'
-
-const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Qualcosa è andato storto: riprova'
 
 export function TableCard({ table }: { table: StaffTable }) {
   const queryClient = useQueryClient()

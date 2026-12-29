@@ -577,6 +577,78 @@ describe('sale', () => {
     expect(mocks.rooms.remove).toHaveBeenCalledWith(8)
   })
 
+  it('se la sala scelta sparisce la tendina torna vuota e non si manda il vecchio id', async () => {
+    mocks.tables.move.mockRejectedValue(new ApiError(404, 'Sala non trovata'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Interno')
+    mocks.rooms.list.mockResolvedValue([ROOMS[0]])
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'Interno' })).toBeNull())
+    expect(screen.getByLabelText('Sposta in')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Sposta' })).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Terrazza')
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    expect(mocks.tables.move).toHaveBeenLastCalledWith([10], 7)
+  })
+
+  it('se fallisce anche l’aggiornamento la scelta dei tavoli non si perde', async () => {
+    mocks.tables.move.mockRejectedValue(new ApiError(500, 'Errore del server (500)'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Interno')
+    mocks.tables.list.mockRejectedValue(new ApiError(503, 'Servizio non disponibile'))
+    mocks.rooms.list.mockRejectedValue(new ApiError(503, 'Servizio non disponibile'))
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    expect(await screen.findByText('Servizio non disponibile')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Tavolo 1' })).toBeChecked()
+  })
+
+  it('se le sale non si caricano i tavoli e i QR si usano lo stesso', async () => {
+    mocks.rooms.list.mockRejectedValue(new ApiError(500, 'Errore del server (500)'))
+    renderAt('/admin/tables')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Errore del server (500)')
+    expect(await screen.findByRole('img', { name: 'QR del tavolo 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sale' })).toBeNull()
+  })
+
+  it('il fuoco non si perde entrando e uscendo dallo spostamento', async () => {
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    expect(screen.getByText(/Scegli i tavoli e poi la sala/)).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(screen.getByRole('button', { name: /Sposta tavoli/ })).toHaveFocus()
+  })
+
+  it('nella finestra il fuoco torna al pulsante, o al campo se la sala non c’è più', async () => {
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.click(screen.getByRole('button', { name: 'Elimina Terrazza' }))
+    await user.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(screen.getByRole('button', { name: 'Elimina Terrazza' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Rinomina Terrazza' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Rinomina Terrazza' })).toHaveFocus()
+    mocks.rooms.list.mockResolvedValue([ROOMS[0]])
+    await user.click(screen.getByRole('button', { name: 'Elimina Interno' }))
+    await waitFor(() => expect(screen.getByLabelText('Nuova sala')).toHaveFocus())
+  })
+
+  it('l’errore di un’operazione sparisce con la successiva', async () => {
+    mocks.rooms.create.mockRejectedValue(new ApiError(409, 'Esiste già la sala «Terrazza»'))
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.type(screen.getByLabelText('Nuova sala'), 'terrazza')
+    await user.click(screen.getByRole('button', { name: 'Aggiungi' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esiste già')
+    await user.click(screen.getByRole('button', { name: 'Elimina Interno' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
   it('il QR si scarica solo quando la card arriva sullo schermo', async () => {
     const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = []
     vi.stubGlobal(

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { useStaffBase } from '../staff/paths'
 import { groupByRoom } from '../staff/rooms'
@@ -28,6 +28,13 @@ export function Floor() {
   const groups = groupByRoom(tables.data ?? [])
   const hasRooms = groups.some((g) => g.name !== null)
   const choice = validChoice(chosen, groups)
+  // Sala sparita o rimasta vuota: si torna a «Tutte» davvero, altrimenti il filtro si
+  // riattiverebbe da solo quando la sala riceve di nuovo tavoli.
+  const loaded = tables.data !== undefined
+  if (loaded && chosen !== choice) setChosen(choice)
+  useEffect(() => {
+    if (loaded) saveRoomChoice(choice)
+  }, [loaded, choice])
   const rows = (list: StaffTable[]) =>
     list.map((t) => <TableRow key={t.id} table={t} summary={summaries.get(t.id)} />)
 
@@ -45,15 +52,13 @@ export function Floor() {
           <>
             <RoomFilter
               choice={choice}
+              shown={selected === null}
               options={groups.map((g) => ({
                 key: g.key,
                 name: g.name ?? '',
                 cash: g.tables.reduce((sum, t) => sum + (summaries.get(t.id)?.cash_pending ?? 0), 0),
               }))}
-              onChoose={(next) => {
-                setChosen(next)
-                saveRoomChoice(next)
-              }}
+              onChoose={setChosen}
             />
             {/* Un solo contenitore: cambiando sala l'animazione d'ingresso non riparte. */}
             <div className="waiter__rooms">

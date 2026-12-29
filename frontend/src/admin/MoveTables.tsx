@@ -1,11 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
-import { ApiError, api, type Room } from '../api/client'
-import { NO_ROOM_LABEL, tableCount, type RoomGroup } from '../staff/rooms'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Room } from '../api/client'
+import { NO_ROOM_LABEL, existingRoom, roomIdOf, tableCount, type RoomGroup, type RoomKey } from '../staff/rooms'
+import { messageOf } from './messageOf'
 import { ErrorNote } from './parts'
-
-const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Qualcosa è andato storto: riprova'
+import { RoomSelect } from './RoomSelect'
 
 /** Scelta di uno o più tavoli da mettere in un'altra sala: caselle per sala e barra in basso. */
 export function MoveTables({
@@ -22,12 +21,16 @@ export function MoveTables({
   onMoved: (message: string) => void
 }) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
-  const [target, setTarget] = useState('')
+  const [chosen, setChosen] = useState<RoomKey | null>(null)
+  const target = existingRoom(chosen, rooms)
+  const intro = useRef<HTMLParagraphElement>(null)
+  // Il pulsante che ha aperto la scelta non c'è più: il fuoco riparte da qui.
+  useEffect(() => intro.current?.focus(), [])
   const move = useMutation({
-    mutationFn: () => api.staff.tables.move([...selected], target === 'none' ? null : Number(target)),
-    onSuccess: async () => {
+    mutationFn: (key: RoomKey) => api.staff.tables.move([...selected], roomIdOf(key)),
+    onSuccess: async (_, key) => {
       await refresh()
-      const name = target === 'none' ? NO_ROOM_LABEL : rooms.find((r) => String(r.id) === target)?.name
+      const name = key === 'none' ? NO_ROOM_LABEL : rooms.find((r) => r.id === key)?.name
       const n = selected.size
       onMoved(`${n === 1 ? '1 tavolo spostato' : `${n} tavoli spostati`} in «${name ?? ''}»`)
     },
@@ -46,7 +49,7 @@ export function MoveTables({
 
   return (
     <>
-      <p style={{ color: 'var(--text-2)', marginBottom: 20 }}>
+      <p ref={intro} tabIndex={-1} style={{ color: 'var(--text-2)', marginBottom: 20, outline: 'none' }}>
         Scegli i tavoli e poi la sala. Numeri, QR e conti aperti non cambiano.
       </p>
       {groups
@@ -92,33 +95,25 @@ export function MoveTables({
           <span role="status" className="tnum" style={{ fontWeight: 600 }}>
             {selected.size === 0 ? 'Nessun tavolo scelto' : `${tableCount(selected.size)} ${selected.size === 1 ? 'scelto' : 'scelti'}`}
           </span>
-          <select
+          <RoomSelect
             className="field move-bar__target"
             aria-label="Sposta in"
+            placeholder="Sposta in…"
+            rooms={rooms}
             value={target}
-            onChange={(e) => {
+            onChange={(key) => {
               move.reset()
-              setTarget(e.target.value)
+              setChosen(key)
             }}
-          >
-            <option value="" disabled>
-              Sposta in…
-            </option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-            <option value="none">{NO_ROOM_LABEL}</option>
-          </select>
+          />
           <button type="button" className="btn btn--ghost" onClick={onCancel}>
             Annulla
           </button>
           <button
             type="button"
             className="btn"
-            disabled={selected.size === 0 || target === '' || move.isPending}
-            onClick={() => move.mutate()}
+            disabled={selected.size === 0 || target === null || move.isPending}
+            onClick={() => target !== null && move.mutate(target)}
           >
             Sposta
           </button>

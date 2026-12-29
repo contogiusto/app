@@ -12,10 +12,13 @@ type Option = { key: RoomChoice; name: string; cash: number }
 export function RoomFilter({
   choice,
   options,
+  shown,
   onChoose,
 }: {
   choice: RoomChoice
   options: Option[]
+  /** Falso quando su telefono si guarda un tavolo: l'elenco è nascosto e non si può misurare. */
+  shown: boolean
   onChoose: (choice: RoomChoice) => void
 }) {
   const total = options.reduce((sum, option) => sum + option.cash, 0)
@@ -28,7 +31,7 @@ export function RoomFilter({
     const item = row?.querySelector<HTMLElement>('input:checked')?.parentElement
     // «Tutte» resta ferma a sinistra e coprirebbe la voce scelta: la si mette subito dopo.
     if (row && all && item) row.scrollLeft = item === all ? 0 : item.offsetLeft - all.offsetWidth - 12
-  }, [choice])
+  }, [choice, shown])
 
   return (
     <div ref={ref} role="radiogroup" aria-label="Sala" className="room-filter">

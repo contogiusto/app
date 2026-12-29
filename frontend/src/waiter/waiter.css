@@ -44,6 +44,8 @@
 /* Tavoli divisi per sala: il filtro resta in vista mentre l'elenco scorre. */
 .waiter__rooms { display: grid; gap: 14px; }
 .waiter__room { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+/* Risalendo col Tab una riga non deve finire dietro il filtro (su desktop può avere più righe). */
+.waiter__rooms .waiter__row { scroll-margin-top: 230px; }
 .waiter__room-name { font-size: 13px; color: var(--text-2); padding: 4px 12px 0; overflow-wrap: anywhere; }
 
 .room-filter {
@@ -149,6 +151,7 @@
   .waiter--detail .waiter__rail,
   .waiter:not(.waiter--detail) .waiter__detail { display: none; }
   .waiter__back { display: inline-flex; }
+  .waiter__rooms .waiter__row { scroll-margin-top: 70px; }
   /* Su telefono una riga sola che scorre; «Tutte», col totale dei contanti, resta ferma. */
   .room-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .room-filter::-webkit-scrollbar { display: none; }
@@ -157,6 +160,7 @@
 }
 
 @media (max-width: 560px) {
+  .room-filter { top: -16px; }
   .waiter__overlay--center { align-items: flex-end; padding: 0; }
   .waiter__overlay--center .waiter__panel {
     width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0;

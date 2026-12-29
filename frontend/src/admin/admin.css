@@ -119,6 +119,8 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* Col Tab la casella non deve finire dietro la barra in basso. */
+.pick input { scroll-margin-bottom: 110px; }
 .pick:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
 
 .move-bar {
@@ -134,6 +136,7 @@
 .move-bar__row > span { flex: 1 1 130px; }
 .move-bar__target { flex: 1 1 170px; width: auto; }
 @media (max-width: 560px) {
+  .pick input { scroll-margin-bottom: 200px; }
   .move-bar__row > span, .move-bar__target { flex-basis: 100%; }
   .move-bar__row .btn { flex: 1; }
 }
