@@ -111,9 +111,10 @@ export function CustomerApp() {
   const pay = useMutation({
     mutationFn: (payment: PaymentIn) => api.table.pay(tableId, token as string, payment),
     onSuccess: (payment, request) => {
-      // Un pagamento di soli extra (0 persone) non è la quota: il "mio pagamento" resta quello.
-      const sessionId = view.data?.session?.id ?? 0
+      // Dalla risposta, non dalla vista: il polling può aver già visto il tavolo chiuso.
+      const sessionId = payment.session_id
       const items = payment.items ?? []
+      // Un pagamento di soli extra (0 persone) non è la quota: il "mio pagamento" resta quello.
       if (payment.people === 0) {
         const before = myExtras?.sessionId === sessionId ? myExtras.items : []
         const record: MyExtras = { sessionId, items: [...before, ...items], paidAt: Date.now() }

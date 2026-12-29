@@ -288,7 +288,7 @@ export function Hub({
         Extra pagati: <Money cents={myExtrasCents} />
       </p>
       {paidItemsCents(myExtras) === myExtrasCents && (
-        <PaidItems payment={{ amount: '0', items: myExtras }} label="Extra pagati" tagExtras={false} />
+        <PaidItems items={myExtras} label="Extra pagati" tagExtras={false} />
       )}
     </div>
   )
@@ -399,7 +399,7 @@ export function Hub({
             </p>
             {mine.items && mine.items.length > 0 && (
               <div style={{ color: 'var(--ok-deep)', marginTop: 8 }}>
-                <PaidItems payment={mine} label={mine.method === 'CASH' ? 'Piatti da saldare' : undefined} />
+                <PaidItems items={mine.items} payment={mine} label={mine.method === 'CASH' ? 'Piatti da saldare' : undefined} />
               </div>
             )}
             {extrasPaid}
@@ -1080,7 +1080,8 @@ export function Settled({
   extras?: PaidItem[]
   signedIn: boolean
 }) {
-  const hasItems = (mine?.items ?? []).length > 0
+  const mineItems = mine?.items ?? []
+  const hasItems = mineItems.length > 0
   return (
     <Screen>
       <main
@@ -1116,7 +1117,7 @@ export function Settled({
         )}
         {mine && hasItems && (
           <div className="card" style={{ alignSelf: 'stretch', padding: '10px 16px' }}>
-            <PaidItems payment={mine} />
+            <PaidItems items={mineItems} payment={mine} />
           </div>
         )}
         {extras.length > 0 && (
@@ -1125,7 +1126,7 @@ export function Settled({
               Extra pagati: <Money cents={paidItemsCents(extras)} />
             </div>
             <div className="card" style={{ alignSelf: 'stretch', padding: '10px 16px' }}>
-              <PaidItems payment={{ amount: '0', items: extras }} label="Extra pagati" tagExtras={false} />
+              <PaidItems items={extras} label="Extra pagati" tagExtras={false} />
             </div>
           </>
         )}

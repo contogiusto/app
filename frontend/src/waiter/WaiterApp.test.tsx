@@ -557,13 +557,13 @@ describe('piatti coperti da ogni pagamento (0012)', () => {
     }
     mocks.payments.mockResolvedValue(payments({ items: [online, own], paid_total: '31.50', remaining: '8.50' }))
     renderAt('/waiter/table/2')
-    const paid = await screen.findByRole('list', { name: 'Piatti pagati da Luca Bianchi' })
+    const paid = await screen.findByRole('list', { name: 'Piatti del pagamento di Luca Bianchi' })
     const rows = within(paid).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent(/2× Margherita.*16,00/)
     expect(rows[1]).toHaveTextContent(/1× Birra.*5,50/)
     expect(screen.getByRole('button', { name: 'Conferma contanti di Luca Bianchi' })).toBeEnabled()
-    expect(screen.queryByRole('list', { name: 'Piatti pagati da Anna Russo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Piatti del pagamento di Anna Russo' })).not.toBeInTheDocument()
   })
 
   it('una quota con extra distingue la quota dagli extra', async () => {
@@ -575,9 +575,24 @@ describe('piatti coperti da ogni pagamento (0012)', () => {
     mocks.payments.mockResolvedValue(payments({ items: [quota], paid_total: '11.50', remaining: '30.00' }))
     renderAt('/waiter/table/2')
     const rows = within(
-      await screen.findByRole('list', { name: 'Piatti pagati da Anna Russo' }),
+      await screen.findByRole('list', { name: 'Piatti del pagamento di Anna Russo' }),
     ).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent(/Quota.*10,00/)
     expect(rows[1]).toHaveTextContent(/1× Caffè \(extra\).*1,50/)
+  })
+
+  it('anche per i piatti registrati alla cassa', async () => {
+    const cassa: PaymentOut = {
+      ...online,
+      mode: 'OWN',
+      method: 'CASH',
+      customer_nickname: 'Cliente alla cassa',
+      recorded_by_username: 'marco',
+      items: [{ name: 'Margherita', quantity: 1, unit_price: '10.00', extra: false }],
+    }
+    mocks.payments.mockResolvedValue(payments({ items: [cassa], paid_total: '10.00', remaining: '30.00' }))
+    renderAt('/waiter/table/2')
+    const paid = await screen.findByRole('list', { name: 'Piatti del pagamento di Cliente alla cassa' })
+    expect(within(paid).getByRole('listitem')).toHaveTextContent(/1× Margherita.*10,00/)
   })
 })

@@ -415,7 +415,11 @@ function PaymentRow({
       </div>
       {payment.items.length > 0 && (
         <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', color: 'var(--text-2)' }}>
-          <PaidItems payment={payment} label={`Piatti pagati da ${payment.customer_nickname}`} />
+          <PaidItems
+            items={payment.items}
+            payment={payment}
+            label={`Piatti del pagamento di ${payment.customer_nickname}`}
+          />
         </div>
       )}
     </li>

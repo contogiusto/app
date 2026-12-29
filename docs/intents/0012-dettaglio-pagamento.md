@@ -3,7 +3,7 @@
 - **Stato:** completato
 - **Data:** 2026-12-29
 - **Design:** [docs/design/0012-dettaglio-pagamento.md](../design/0012-dettaglio-pagamento.md)
-- **PR:** (link, a lavoro finito)
+- **PR:** [contogiusto/app#46](https://github.com/contogiusto/app/pull/46)
 
 ## Problema
 Dopo un pagamento si vede quanto è stato pagato, non che cosa.

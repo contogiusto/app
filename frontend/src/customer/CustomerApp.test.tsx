@@ -235,7 +235,7 @@ describe('pagamento alla romana', () => {
   it('alla cassa: invia il nome completo e mostra la conferma', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(view(romana()))
-    mocks.pay.mockResolvedValue({ id: 1, amount: '10.00', method: 'CASH', status: 'CASH' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '10.00', method: 'CASH', status: 'CASH' })
     renderAt()
     await enterAs(user)
 
@@ -257,7 +257,7 @@ describe('pagamento alla romana', () => {
   it('online: nessun campo carta, avviso di pagamento simulato', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(view(romana()))
-    mocks.pay.mockResolvedValue({ id: 1, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' })
     renderAt()
     await enterAs(user)
 
@@ -342,7 +342,7 @@ describe('pagamento del proprio conto', () => {
   it('invia le voci scelte con le quantità', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(view(own()))
-    mocks.pay.mockResolvedValue({ id: 1, amount: '16.00', method: 'CASH', status: 'CASH' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '16.00', method: 'CASH', status: 'CASH' })
     renderAt()
     await enterAs(user)
 
@@ -377,7 +377,7 @@ describe('dividi per X', () => {
         shares,
       }),
     )
-    mocks.pay.mockResolvedValue({ id: 1, amount: '20.00', method: 'CASH', status: 'CASH' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '20.00', method: 'CASH', status: 'CASH' })
     renderAt()
     await enterAs(user)
 
@@ -465,7 +465,7 @@ describe('tavolo saldato', () => {
     const user = userEvent.setup()
     const aperta = view(session())
     mocks.view.mockResolvedValue(aperta)
-    mocks.pay.mockResolvedValue({ id: 1, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' })
     renderAt()
     await enterAs(user)
     await user.click(await screen.findByRole('button', { name: /Paga la tua quota/ }))
@@ -527,7 +527,7 @@ describe('romana vincolante (intent 0007)', () => {
       people_left: 4,
       shares,
     }))
-    mocks.pay.mockResolvedValue({ id: 1, amount: '20.00', method: 'CASH', status: 'CASH' })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '20.00', method: 'CASH', status: 'CASH' })
     renderAt()
     await enterAs(user)
 
@@ -651,7 +651,7 @@ describe('extra dopo il primo pagamento (0009)', () => {
   it('con la quota si aggiungono i propri extra e il totale li somma', async () => {
     const user = userEvent.setup()
     mocks.view.mockResolvedValue(view(conExtra()))
-    mocks.pay.mockResolvedValue({ id: 1, amount: '11.50', method: 'ONLINE', status: 'COMPLETED', people: 1 })
+    mocks.pay.mockResolvedValue({ id: 1, session_id: 7, amount: '11.50', method: 'ONLINE', status: 'COMPLETED', people: 1 })
     renderAt()
     await enterAs(user)
 
@@ -687,7 +687,7 @@ describe('extra dopo il primo pagamento (0009)', () => {
     const user = userEvent.setup()
     const mia = { ...pagata, customer_nickname: 'Anna Russo' }
     mocks.view.mockResolvedValue(view(conExtra({ payments: [pagata, mia], people_paid: 2, people_left: 2 })))
-    mocks.pay.mockResolvedValue({ id: 2, amount: '1.50', method: 'ONLINE', status: 'COMPLETED', people: 0 })
+    mocks.pay.mockResolvedValue({ id: 2, session_id: 7, amount: '1.50', method: 'ONLINE', status: 'COMPLETED', people: 0 })
     renderAt()
     await enterAs(user)
 
@@ -737,8 +737,8 @@ describe('extra dopo il primo pagamento (0009)', () => {
 describe('cosa ho pagato (0012)', () => {
   const pizza = { name: 'Margherita', quantity: 1, unit_price: '8.00', extra: false }
   const caffe = { name: 'Caffè', quantity: 1, unit_price: '1.50', extra: true }
-  const own = { id: 1, amount: '8.00', mode: 'OWN', people: 1, items: [pizza] }
-  const quota = { id: 1, amount: '11.50', mode: 'ROMANA', people: 1, items: [caffe] }
+  const own = { id: 1, session_id: 7, amount: '8.00', mode: 'OWN', people: 1, items: [pizza] }
+  const quota = { id: 1, session_id: 7, amount: '11.50', mode: 'ROMANA', people: 1, items: [caffe] }
   const righe = async (name: string) =>
     within(await screen.findByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent)
 
@@ -805,7 +805,7 @@ describe('cosa ho pagato (0012)', () => {
     const aperta = session({ next_share: null, extras_total: '3.00', extras_remaining: '3.00', remaining: '3.00', items: [voce] })
     remember('extras', { items: [{ ...caffe, name: 'Amaro' }] })
     mocks.view.mockResolvedValue(view(aperta))
-    mocks.pay.mockResolvedValue({ id: 2, amount: '1.50', mode: 'OWN', method: 'ONLINE', status: 'COMPLETED', people: 0, items: [caffe] })
+    mocks.pay.mockResolvedValue({ id: 2, session_id: 7, amount: '1.50', mode: 'OWN', method: 'ONLINE', status: 'COMPLETED', people: 0, items: [caffe] })
     renderAt()
     await enterAs(user)
     await user.click(await screen.findByRole('button', { name: /Paga i tuoi extra/ }))
@@ -818,6 +818,47 @@ describe('cosa ho pagato (0012)', () => {
       expect.stringMatching(/Amaro/),
       expect.stringMatching(/Caffè/),
     ])
+  })
+
+  it('il tavolo si chiude prima della risposta al pagamento: il riepilogo resta intero', async () => {
+    const user = userEvent.setup()
+    const voce = { ...session().items[0], id: 3, name: 'Caffè', quantity: 1, unit_price: '1.50', line_total: '1.50', paid_quantity: 0, extra: true }
+    remember('payment', { ...own, method: 'ONLINE' })
+    remember('identity', { name: 'Anna Russo' })
+    remember('guest', {})
+    mocks.view.mockResolvedValue(
+      view(session({ next_share: null, extras_total: '1.50', extras_remaining: '1.50', remaining: '1.50', items: [voce] })),
+    )
+    let answer: (payment: object) => void = () => {}
+    mocks.pay.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: /Paga i tuoi extra/ }))
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi Caffè' }))
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: /Paga online/ }))
+    // L'aggiornamento automatico (3 s) vede il tavolo chiuso mentre il pagamento è in volo.
+    mocks.view.mockResolvedValue(view(null))
+    expect(await screen.findByText('Tavolo saldato', {}, { timeout: 6000 })).toBeInTheDocument()
+    answer({ id: 2, session_id: 7, amount: '1.50', mode: 'OWN', method: 'ONLINE', status: 'COMPLETED', people: 0, items: [caffe] })
+    expect(await righe('Extra pagati')).toEqual([expect.stringMatching(/Caffè/)])
+    expect(await righe('Piatti pagati')).toEqual([expect.stringMatching(/Margherita/)])
+  })
+
+  it('al tavolo: quota ed extra insieme, extra a parte in un elenco proprio', async () => {
+    remember('payment', { ...quota, method: 'ONLINE' })
+    remember('extras', { items: [{ ...caffe, name: 'Amaro' }] })
+    remember('identity', { name: 'Anna Russo' })
+    const mio = { customer_nickname: 'Anna Russo', method: 'ONLINE' as const, status: 'COMPLETED' as const }
+    mocks.view.mockResolvedValue(
+      view(session({ payments: [{ ...mio, amount: '11.50', people: 1 }, { ...mio, amount: '1.50', people: 0 }] })),
+    )
+    renderAt()
+    expect(await screen.findByText('Quota saldata online')).toBeInTheDocument()
+    expect(await righe('Piatti pagati')).toEqual([
+      expect.stringMatching(/Quota.*10,00/),
+      expect.stringMatching(/1× Caffè \(extra\)/),
+    ])
+    expect(await righe('Extra pagati')).toEqual([expect.stringMatching(/1× Amaro.*1,50/)])
   })
 
   it('gli extra di una visita precedente non si mescolano', async () => {

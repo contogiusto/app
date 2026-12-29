@@ -47,3 +47,4 @@ Test automatici per ogni criterio, poi un tavolo vero in locale: una persona pag
 - Provato nel browser con un tavolo da 4: piatti online, contanti a piatti poi confermati, extra a parte, quota con extra, ultima quota. Cliente a 375 px, staff a 768 e 1280 px, dettaglio visibile anche a sessione chiusa.
 - Trovato e corretto durante la prova: con molti piatti «Tavolo saldato» superava lo schermo e veniva tagliato; ora scorre.
 - Rispetto al piano: anche lo staff vede la riga «Quota» accanto agli extra, così le righe sommano all'importo.
+- Dalla code review: se il tavolo si chiudeva mentre il pagamento era in volo, il riepilogo perdeva una parte. La sessione ora si legge dalla risposta al pagamento, con un test che riproduce il caso.

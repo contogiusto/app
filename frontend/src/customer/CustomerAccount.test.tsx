@@ -62,7 +62,7 @@ const view = (s: PublicSession | null): PublicTable => ({
   session: s,
 })
 
-const paidOnline = { id: 1, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' } as const
+const paidOnline = { id: 1, session_id: 7, amount: '10.00', method: 'ONLINE', status: 'COMPLETED' } as const
 
 /** Mostra dove porta il link di accesso (la home vera la costruisce un'altra parte dell'app). */
 function Home() {
