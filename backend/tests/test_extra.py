@@ -362,3 +362,97 @@ def test_anteprima_dell_ultima_quota_dice_gli_extra(
         _paga(client, s, waiter, "ROMANA", n)
     v = _pubblica(client, s).json()["session"]
     assert v["next_share"] == "28.00"
+
+
+# --- piatti coperti da ogni pagamento (0012) ------------------------------------------------
+
+PIZZA = {"name": "Pizza", "unit_price": "10.00", "extra": False}
+CAFFE = {"name": "Caffè", "unit_price": "1.50", "extra": True}
+
+
+def _elenco(client, sessione, header):
+    r = client.get(f"/api/sessions/{sessione.id}/payments", headers=header)
+    assert r.status_code == 200
+    return r.json()["items"]
+
+
+def test_propri_piatti_al_prezzo_dell_ordine(
+    client,
+    db,
+    nuova_sessione,
+    pizza,
+    waiter,
+):
+    s = nuova_sessione()
+    riga = _ordina(client, s, pizza, waiter, 4)
+    pizza.price = Decimal("12.00")
+    db.flush()
+    r = client.post(
+        f"/api/public/tables/{s.table_id}/payments",
+        json={
+            "method": "CASH",
+            "customer_nickname": "Anna",
+            "mode": "OWN",
+            "items": [{"order_item_id": riga["id"], "quantity": 2}],
+        },
+        headers={"X-Table-Token": s.table.qr_token},
+    )
+    assert r.status_code == 201
+    assert r.json()["items"] == [{**PIZZA, "quantity": 2}]
+    assert r.json()["amount"] == "20.00"
+    assert _elenco(client, s, waiter)[0]["items"] == [{**PIZZA, "quantity": 2}]
+    # Anche la conferma dei contanti risponde con i piatti.
+    r = client.put(f"/api/payments/{r.json()['id']}/confirm", headers=waiter)
+    assert (r.json()["status"], r.json()["items"]) == ("COMPLETED", [{**PIZZA, "quantity": 2}])
+
+
+def test_la_vista_pubblica_non_dice_i_piatti_degli_altri(
+    client,
+    nuova_sessione,
+    pizza,
+    waiter,
+):
+    s = nuova_sessione()
+    riga = _ordina(client, s, pizza, waiter, 4)
+    voci = [{"order_item_id": riga["id"], "quantity": 1}]
+    assert _paga(client, s, waiter, "OWN", items=voci).status_code == 201
+    pagamento = _pubblica(client, s).json()["session"]["payments"][0]
+    assert "items" not in pagamento
+
+
+def test_quota_ed_extra_e_ultima_quota(
+    client,
+    nuova_sessione,
+    pizza,
+    caffe,
+    waiter,
+):
+    s = nuova_sessione()
+    riga = _tavolo_con_extra(client, s, pizza, caffe, waiter)
+    voci = [{"order_item_id": riga["id"], "quantity": 1}]
+    assert _paga(client, s, waiter, "ROMANA", "B", items=voci).json()["items"] == [
+        {**CAFFE, "quantity": 1}
+    ]
+    ultima = _paga(client, s, waiter, "ROMANA", "C", shares=2).json()
+    assert ultima["items"] == [{**CAFFE, "quantity": 1}]
+    # A sessione chiusa l'elenco resta; la quota semplice di A non ha piatti.
+    assert [[i["quantity"] for i in p["items"]] for p in _elenco(client, s, waiter)] == [
+        [],
+        [1],
+        [1],
+    ]
+
+
+def test_cassa_a_piatti_e_a_importo(
+    client,
+    nuova_sessione,
+    pizza,
+    waiter,
+):
+    s = nuova_sessione()
+    riga = _ordina(client, s, pizza, waiter, 4)
+    piatti = _cassa(client, s, waiter, items=[{"order_item_id": riga["id"], "quantity": 3}])
+    assert piatti.json()["items"] == [{**PIZZA, "quantity": 3}]
+    assert piatti.json()["recorded_by_username"]
+    libero = _cassa(client, s, waiter, amount="5.00")
+    assert libero.json()["items"] == []

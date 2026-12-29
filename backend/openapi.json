@@ -714,6 +714,35 @@
         "title": "OrderListOut",
         "type": "object"
       },
+      "PaidItemOut": {
+        "description": "Un piatto coperto da un pagamento, al prezzo dell'ordine.",
+        "properties": {
+          "extra": {
+            "default": false,
+            "title": "Extra",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "PaidItemOut",
+        "type": "object"
+      },
       "PasswordIn": {
         "properties": {
           "password": {
@@ -923,6 +952,14 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PaidItemOut"
+            },
+            "title": "Items",
+            "type": "array"
           },
           "method": {
             "$ref": "#/components/schemas/PaymentMethod"

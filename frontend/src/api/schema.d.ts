@@ -1421,6 +1421,23 @@ export interface components {
             /** Total */
             total: string;
         };
+        /**
+         * PaidItemOut
+         * @description Un piatto coperto da un pagamento, al prezzo dell'ordine.
+         */
+        PaidItemOut: {
+            /**
+             * Extra
+             * @default false
+             */
+            extra: boolean;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Price */
+            unit_price: string;
+        };
         /** PasswordIn */
         PasswordIn: {
             /** Password */
@@ -1493,6 +1510,11 @@ export interface components {
             customer_nickname: string;
             /** Id */
             id: number;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["PaidItemOut"][];
             method: components["schemas"]["PaymentMethod"];
             mode: components["schemas"]["PaymentMode"];
             /**
