@@ -1,5 +1,6 @@
-import type { PaymentIn, PublicSession } from '../api/client'
+import type { PaidItem, PaymentIn, PublicSession } from '../api/client'
 import { parseMoney } from '../lib/money'
+import type { MyExtras, MyPayment } from './storage'
 
 type OrderItem = PublicSession['items'][number]
 
@@ -41,6 +42,22 @@ export function myExtrasCents(session: PublicSession, me: string | null): number
   return session.payments
     .filter((p) => p.customer_nickname === me && p.people === 0)
     .reduce((sum, p) => sum + parseMoney(p.amount), 0)
+}
+
+/**
+ * A tavolo chiuso il server non dà più la sessione: il riepilogo viene dalla memoria del browser.
+ * Vale l'ultima sessione in cui questa persona ha pagato, così due visite non si mescolano.
+ */
+export function lastVisit(
+  payment: MyPayment | null,
+  extras: MyExtras | null,
+): { payment: MyPayment | null; extras: PaidItem[] } | null {
+  if (!payment && !extras) return null
+  const last = (payment?.paidAt ?? 0) >= (extras?.paidAt ?? 0) ? payment : extras
+  return {
+    payment: payment?.sessionId === last?.sessionId ? payment : null,
+    extras: extras && extras.sessionId === last?.sessionId ? extras.items : [],
+  }
 }
 
 /** Come paga questa persona: il modo è del singolo pagamento, non del tavolo. */

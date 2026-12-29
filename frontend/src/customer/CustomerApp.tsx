@@ -8,6 +8,7 @@ import { parseMoney } from '../lib/money'
 import { CenterMessage } from '../ui/layout'
 import './customer.css'
 import {
+  lastVisit,
   extraItems,
   fullName,
   myExtrasCents,
@@ -34,12 +35,15 @@ import {
   clearIdentity,
   loadGuest,
   loadIdentity,
+  loadMyExtras,
   loadMyPayment,
   loadToken,
   saveGuest,
   saveIdentity,
+  saveMyExtras,
   saveMyPayment,
   saveToken,
+  type MyExtras,
   type MyPayment,
 } from './storage'
 
@@ -80,6 +84,7 @@ export function CustomerApp() {
   const [identity, setIdentity] = useState(() => loadIdentity(tableId))
   const [guest, setGuest] = useState(() => loadGuest(tableId))
   const [myPayment, setMyPayment] = useState<MyPayment | null>(() => loadMyPayment(tableId))
+  const [myExtras, setMyExtras] = useState<MyExtras | null>(() => loadMyExtras(tableId))
   const [step, setStep] = useState<Step | null>(null)
   const [selection, setSelection] = useState<Selection>({})
   const [paying, setPaying] = useState<PaymentIn['method'] | null>(null)
@@ -107,12 +112,21 @@ export function CustomerApp() {
     mutationFn: (payment: PaymentIn) => api.table.pay(tableId, token as string, payment),
     onSuccess: (payment, request) => {
       // Un pagamento di soli extra (0 persone) non è la quota: il "mio pagamento" resta quello.
-      if (payment.people !== 0) {
+      const sessionId = view.data?.session?.id ?? 0
+      const items = payment.items ?? []
+      if (payment.people === 0) {
+        const before = myExtras?.sessionId === sessionId ? myExtras.items : []
+        const record: MyExtras = { sessionId, items: [...before, ...items], paidAt: Date.now() }
+        saveMyExtras(tableId, record)
+        setMyExtras(record)
+      } else {
         const record: MyPayment = {
-          sessionId: view.data?.session?.id ?? 0,
+          sessionId,
           amount: payment.amount,
           method: request.method,
           paidAt: Date.now(),
+          mode: payment.mode,
+          items,
         }
         saveMyPayment(tableId, record)
         setMyPayment(record)
@@ -177,10 +191,16 @@ export function CustomerApp() {
   }
 
   if (!session) {
+    const visit = lastVisit(myPayment, myExtras)
     return (
       <Shell>
-        {myPayment ? (
-          <Settled restaurantName={table.restaurant_name} mine={myPayment} signedIn={account !== null} />
+        {visit ? (
+          <Settled
+            restaurantName={table.restaurant_name}
+            mine={visit.payment}
+            extras={visit.extras}
+            signedIn={account !== null}
+          />
         ) : (
           <CenterMessage
             icon="table"
@@ -311,6 +331,7 @@ export function CustomerApp() {
           canSplit={split !== null}
           onLogout={leaveAccount}
           myExtrasCents={myExtrasCents(session, me)}
+          myExtras={myExtras?.sessionId === session.id ? myExtras.items : []}
           onPay={() => {
             start('ROMANA')
             // Tavolo già alla romana, una sola persona mancante e nessun extra da mostrare: niente

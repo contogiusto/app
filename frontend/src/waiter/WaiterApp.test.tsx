@@ -132,6 +132,7 @@ const online: PaymentOut = {
   status: 'COMPLETED',
   customer_nickname: 'Anna Russo',
   people: 1,
+  items: [],
 }
 const cash: PaymentOut = {
   ...online,
@@ -540,5 +541,43 @@ describe('pagamento registrato alla cassa', () => {
     expect(row).toHaveTextContent('Cliente alla cassa')
     expect(row).toHaveTextContent('Importo · 2 persone')
     expect(row).toHaveTextContent('Registrato da marco')
+  })
+})
+
+describe('piatti coperti da ogni pagamento (0012)', () => {
+  it('elenca i piatti pagati, anche in attesa dei contanti; una quota semplice non ha elenco', async () => {
+    const own: PaymentOut = {
+      ...cash,
+      mode: 'OWN',
+      amount: '21.50',
+      items: [
+        { name: 'Margherita', quantity: 2, unit_price: '8.00', extra: false },
+        { name: 'Birra', quantity: 1, unit_price: '5.50', extra: false },
+      ],
+    }
+    mocks.payments.mockResolvedValue(payments({ items: [online, own], paid_total: '31.50', remaining: '8.50' }))
+    renderAt('/waiter/table/2')
+    const paid = await screen.findByRole('list', { name: 'Piatti pagati da Luca Bianchi' })
+    const rows = within(paid).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/2× Margherita.*16,00/)
+    expect(rows[1]).toHaveTextContent(/1× Birra.*5,50/)
+    expect(screen.getByRole('button', { name: 'Conferma contanti di Luca Bianchi' })).toBeEnabled()
+    expect(screen.queryByRole('list', { name: 'Piatti pagati da Anna Russo' })).not.toBeInTheDocument()
+  })
+
+  it('una quota con extra distingue la quota dagli extra', async () => {
+    const quota: PaymentOut = {
+      ...online,
+      amount: '11.50',
+      items: [{ name: 'Caffè', quantity: 1, unit_price: '1.50', extra: true }],
+    }
+    mocks.payments.mockResolvedValue(payments({ items: [quota], paid_total: '11.50', remaining: '30.00' }))
+    renderAt('/waiter/table/2')
+    const rows = within(
+      await screen.findByRole('list', { name: 'Piatti pagati da Anna Russo' }),
+    ).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent(/Quota.*10,00/)
+    expect(rows[1]).toHaveTextContent(/1× Caffè \(extra\).*1,50/)
   })
 })

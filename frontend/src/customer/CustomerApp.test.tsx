@@ -733,3 +733,107 @@ describe('extra dopo il primo pagamento (0009)', () => {
     expect(await screen.findByText('I tuoi extra')).toBeInTheDocument()
   })
 })
+
+describe('cosa ho pagato (0012)', () => {
+  const pizza = { name: 'Margherita', quantity: 1, unit_price: '8.00', extra: false }
+  const caffe = { name: 'Caffè', quantity: 1, unit_price: '1.50', extra: true }
+  const own = { id: 1, amount: '8.00', mode: 'OWN', people: 1, items: [pizza] }
+  const quota = { id: 1, amount: '11.50', mode: 'ROMANA', people: 1, items: [caffe] }
+  const righe = async (name: string) =>
+    within(await screen.findByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent)
+
+  /** Sceglie una Margherita e paga. */
+  async function payOwn(user: ReturnType<typeof userEvent.setup>, method: RegExp) {
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Scegli i tuoi piatti/ }))
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi Margherita' }))
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    await user.click(await screen.findByRole('button', { name: method }))
+  }
+  const remember = (name: string, value: object) =>
+    localStorage.setItem(`cg:5:${name}`, JSON.stringify({ sessionId: 7, paidAt: Date.now(), ...value }))
+
+  it('i propri piatti: elenco dopo il pagamento e anche dopo un ricaricamento', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session()))
+    mocks.pay.mockResolvedValue({ ...own, method: 'ONLINE', status: 'COMPLETED' })
+    const { unmount } = renderAt()
+    await payOwn(user, /Paga online/)
+    expect(await screen.findByText('Hai pagato i tuoi piatti')).toBeInTheDocument()
+    expect(screen.queryByText(/Quota saldata/)).not.toBeInTheDocument()
+    expect(await righe('Piatti pagati')).toEqual([expect.stringMatching(/1× Margherita.*8,00/)])
+
+    unmount()
+    renderAt()
+    expect(await righe('Piatti pagati')).toHaveLength(1)
+  })
+
+  it('alla cassa i piatti sono da saldare', async () => {
+    const user = userEvent.setup()
+    mocks.view.mockResolvedValue(view(session()))
+    mocks.pay.mockResolvedValue({ ...own, method: 'CASH', status: 'CASH' })
+    renderAt()
+    await payOwn(user, /Pago alla cassa/)
+    expect(await screen.findByText('Pagherai alla cassa')).toBeInTheDocument()
+    expect(await righe('Piatti da saldare')).toHaveLength(1)
+  })
+
+  it('tavolo saldato: piatti ed extra pagati a parte', async () => {
+    remember('payment', { ...own, method: 'ONLINE' })
+    remember('extras', { items: [caffe] })
+    mocks.view.mockResolvedValue(view(null))
+    renderAt()
+    expect(await screen.findByText('Tavolo saldato')).toBeInTheDocument()
+    expect(screen.queryByText(/La tua quota/)).not.toBeInTheDocument()
+    expect(await righe('Piatti pagati')).toEqual([expect.stringMatching(/Margherita/)])
+    expect(await righe('Extra pagati')).toEqual([expect.stringMatching(/Caffè.*1,50/)])
+  })
+
+  it('quota con extra: righe distinte', async () => {
+    remember('payment', { ...quota, method: 'ONLINE' })
+    mocks.view.mockResolvedValue(view(null))
+    renderAt()
+    expect(await righe('Piatti pagati')).toEqual([
+      expect.stringMatching(/Quota.*10,00/),
+      expect.stringMatching(/1× Caffè \(extra\).*1,50/),
+    ])
+  })
+
+  it('solo extra: li accumula e a tavolo chiuso c’è il riepilogo', async () => {
+    const user = userEvent.setup()
+    const voce = { ...session().items[0], id: 3, name: 'Caffè', quantity: 2, unit_price: '1.50', line_total: '3.00', paid_quantity: 0, extra: true }
+    const aperta = session({ next_share: null, extras_total: '3.00', extras_remaining: '3.00', remaining: '3.00', items: [voce] })
+    remember('extras', { items: [{ ...caffe, name: 'Amaro' }] })
+    mocks.view.mockResolvedValue(view(aperta))
+    mocks.pay.mockResolvedValue({ id: 2, amount: '1.50', mode: 'OWN', method: 'ONLINE', status: 'COMPLETED', people: 0, items: [caffe] })
+    renderAt()
+    await enterAs(user)
+    await user.click(await screen.findByRole('button', { name: /Paga i tuoi extra/ }))
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi Caffè' }))
+    await user.click(screen.getByRole('button', { name: /Continua/ }))
+    mocks.view.mockResolvedValue(view(null))
+    await user.click(await screen.findByRole('button', { name: /Paga online/ }))
+    expect(await screen.findByText('Tavolo saldato')).toBeInTheDocument()
+    expect(await righe('Extra pagati')).toEqual([
+      expect.stringMatching(/Amaro/),
+      expect.stringMatching(/Caffè/),
+    ])
+  })
+
+  it('gli extra di una visita precedente non si mescolano', async () => {
+    remember('payment', { ...own, method: 'ONLINE' })
+    remember('extras', { items: [caffe], sessionId: 6, paidAt: Date.now() - 60_000 })
+    mocks.view.mockResolvedValue(view(null))
+    renderAt()
+    expect(await screen.findByText('Tavolo saldato')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Extra pagati' })).not.toBeInTheDocument()
+  })
+
+  it('un pagamento salvato prima di questa versione si mostra come prima', async () => {
+    remember('payment', { amount: '10.00', method: 'ONLINE' })
+    mocks.view.mockResolvedValue(view(null))
+    renderAt()
+    expect(await screen.findByText(/La tua quota/)).toHaveTextContent('10,00')
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+})
