@@ -50,9 +50,10 @@ export function TablesScreen() {
       <SectionHeader
         title={moving ? 'Sposta tavoli' : 'Tavoli & QR'}
         sub={summary(list)}
+        wrap
         action={
           !moving && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn--ghost" onClick={() => open({ kind: 'rooms' })}>
                 <Icon name="table" size={17} /> Sale
               </button>

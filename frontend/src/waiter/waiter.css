@@ -8,6 +8,7 @@
 
 .waiter__rail {
   display: flex;
+  min-width: 0; /* la riga delle sale scorre dentro l'elenco, non allarga la pagina */
   flex-direction: column;
   gap: 7px;
   padding: 12px;
@@ -47,12 +48,12 @@
 
 .room-filter {
   position: sticky;
-  top: 0;
+  top: -20px; /* pari al padding di .staff-main: niente righe che spuntano sopra il filtro */
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 2px 0 8px;
+  padding: 6px 0 8px;
   background: var(--surface);
 }
 .room-filter__item {
@@ -152,7 +153,7 @@
   .room-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .room-filter::-webkit-scrollbar { display: none; }
   .room-filter__item { flex-shrink: 0; max-width: 60vw; }
-  .room-filter__item--all { position: sticky; left: 0; z-index: 1; }
+  .room-filter__item--all { position: sticky; left: 0; z-index: 1; box-shadow: 0 0 0 6px var(--surface); }
 }
 
 @media (max-width: 560px) {
