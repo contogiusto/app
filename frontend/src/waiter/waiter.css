@@ -8,7 +8,7 @@
 
 .waiter__rail {
   display: flex;
-  min-width: 0; /* la riga delle sale scorre dentro l'elenco, non allarga la pagina */
+  min-width: 0; /* un nome di sala lungo non allarga la pagina */
   flex-direction: column;
   gap: 7px;
   padding: 12px;
@@ -44,50 +44,54 @@
 /* Tavoli divisi per sala: il filtro resta in vista mentre l'elenco scorre. */
 .waiter__rooms { display: grid; gap: 14px; }
 .waiter__room { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-/* Risalendo col Tab una riga non deve finire dietro il filtro (su desktop può avere più righe). */
-.waiter__rooms .waiter__row { scroll-margin-top: 230px; }
+/* Risalendo col Tab una riga non deve finire dietro la tendina e l'avviso dei contanti. */
+.waiter__rooms .waiter__row { scroll-margin-top: 130px; }
 .waiter__room-name { font-size: 13px; color: var(--text-2); padding: 4px 12px 0; overflow-wrap: anywhere; }
 
 .room-filter {
   position: sticky;
   top: -20px; /* pari al padding di .staff-main: niente righe che spuntano sopra il filtro */
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   padding: 6px 0 8px;
   background: var(--surface);
 }
-.room-filter__item {
-  position: relative;
-  display: inline-flex;
+.room-filter__box { position: relative; }
+.room-filter .room-filter__select { /* più specifico di .field, che altrimenti vince sul padding */
+  appearance: none;
+  padding-right: 40px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.room-filter__arrow {
+  position: absolute;
+  right: 14px;
+  top: calc(50% - 8px);
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.room-filter__elsewhere {
+  display: flex;
   align-items: center;
   gap: 7px;
+  width: 100%;
   min-height: 44px;
-  max-width: 100%;
-  padding: 6px 13px;
+  margin-top: 6px;
+  padding: 8px 14px;
+  border: none;
   border-radius: var(--r-md);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color .16s var(--ease), color .16s var(--ease);
-}
-.room-filter__item:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.room-filter__item:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.room-filter__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.room-filter__cash {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
   background: var(--warn-tint);
   color: var(--warn-deep);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
+.room-filter__show { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
 
 .waiter__back { display: none; }
 
@@ -151,12 +155,6 @@
   .waiter--detail .waiter__rail,
   .waiter:not(.waiter--detail) .waiter__detail { display: none; }
   .waiter__back { display: inline-flex; }
-  .waiter__rooms .waiter__row { scroll-margin-top: 70px; }
-  /* Su telefono una riga sola che scorre; «Tutte», col totale dei contanti, resta ferma. */
-  .room-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .room-filter::-webkit-scrollbar { display: none; }
-  .room-filter__item { flex-shrink: 0; max-width: 60vw; }
-  .room-filter__item--all { position: sticky; left: 0; z-index: 1; box-shadow: 0 0 0 6px var(--surface); }
 }
 
 @media (max-width: 560px) {

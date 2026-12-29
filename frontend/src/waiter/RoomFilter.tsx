@@ -1,58 +1,67 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { tableCount, type RoomGroup } from '../staff/rooms'
 import { Icon } from '../ui/Icon'
-import { cashLabel } from './logic'
 import type { RoomChoice } from './roomChoice'
 
-type Option = { key: RoomChoice; name: string; cash: number }
+type Option = { key: RoomGroup['key']; name: string; tables: number; cash: number }
+
+const cashCount = (n: number) => `${n} ${n === 1 ? 'contante' : 'contanti'}`
 
 /**
- * Scelta della sala da guardare. Ogni voce porta i contanti da confermare: con una sala scelta ci
- * si accorge comunque di quelli delle altre, perché «Tutte» (col totale) resta sempre visibile.
+ * Tendina della sala da guardare (nativa: su telefono apre il selettore del sistema). Con una sala
+ * scelta, i contanti da confermare nelle altre restano visibili in un avviso che riporta a tutte.
  */
 export function RoomFilter({
   choice,
   options,
-  shown,
   onChoose,
 }: {
   choice: RoomChoice
   options: Option[]
-  /** Falso quando su telefono si guarda un tavolo: l'elenco è nascosto e non si può misurare. */
-  shown: boolean
   onChoose: (choice: RoomChoice) => void
 }) {
-  const total = options.reduce((sum, option) => sum + option.cash, 0)
-  const ref = useRef<HTMLDivElement>(null)
-
-  // Su telefono la riga scorre: la sala scelta (anche quella ricordata) deve vedersi.
-  useEffect(() => {
-    const row = ref.current
-    const all = row?.firstElementChild as HTMLElement | null | undefined
-    const item = row?.querySelector<HTMLElement>('input:checked')?.parentElement
-    // «Tutte» resta ferma a sinistra e coprirebbe la voce scelta: la si mette subito dopo.
-    if (row && all && item) row.scrollLeft = item === all ? 0 : item.offsetLeft - all.offsetWidth - 12
-  }, [choice, shown])
+  const select = useRef<HTMLSelectElement>(null)
+  const sum = (field: 'tables' | 'cash') => options.reduce((total, option) => total + option[field], 0)
+  const all = { key: 'all' as const, name: 'Tutte le sale', tables: sum('tables'), cash: sum('cash') }
+  const elsewhere =
+    choice === 'all' ? 0 : all.cash - (options.find((option) => option.key === choice)?.cash ?? 0)
 
   return (
-    <div ref={ref} role="radiogroup" aria-label="Sala" className="room-filter">
-      {[{ key: 'all' as const, name: 'Tutte', cash: total }, ...options].map(({ key, name, cash }) => (
-        <label key={key} className={`room-filter__item ${key === 'all' ? 'room-filter__item--all' : ''}`}>
-          <input
-            type="radio"
-            name="waiter-room"
-            className="sr-only"
-            checked={choice === key}
-            onChange={() => onChoose(key)}
-            aria-label={cash > 0 ? `${name}, ${cashLabel(cash)}` : name}
-          />
-          <span className="room-filter__name">{name}</span>
-          {cash > 0 && (
-            <span className="room-filter__cash tnum" aria-hidden="true">
-              <Icon name="cash" size={13} /> {cash}
-            </span>
-          )}
-        </label>
-      ))}
+    <div className="room-filter">
+      <div className="room-filter__box">
+        <select
+          ref={select}
+          className="field room-filter__select"
+          aria-label="Sala"
+          value={choice}
+          onChange={(e) => {
+            const { value } = e.target
+            onChoose(value === 'all' || value === 'none' ? value : Number(value))
+          }}
+        >
+          {[all, ...options].map(({ key, name, tables, cash }) => (
+            <option key={key} value={key}>
+              {name} · {cash > 0 ? cashCount(cash) : tableCount(tables)}
+            </option>
+          ))}
+        </select>
+        <svg className="room-filter__arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </div>
+      {elsewhere > 0 && (
+        <button
+          type="button"
+          className="room-filter__elsewhere"
+          onClick={() => {
+            onChoose('all')
+            select.current?.focus() // questo pulsante sparisce
+          }}
+        >
+          <Icon name="cash" size={14} /> {cashCount(elsewhere)} in altre sale
+          <span className="room-filter__show">Mostra</span>
+        </button>
+      )}
     </div>
   )
 }

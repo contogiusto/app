@@ -52,10 +52,10 @@ export function Floor() {
           <>
             <RoomFilter
               choice={choice}
-              shown={selected === null}
               options={groups.map((g) => ({
                 key: g.key,
                 name: g.name ?? '',
+                tables: g.tables.length,
                 cash: g.tables.reduce((sum, t) => sum + (summaries.get(t.id)?.cash_pending ?? 0), 0),
               }))}
               onChoose={setChosen}
@@ -66,7 +66,8 @@ export function Floor() {
                 .filter((g) => choice === 'all' || g.key === choice)
                 .map((g) => (
                   <section key={g.key} aria-label={g.name ?? undefined} className="waiter__room">
-                    <h2 className="waiter__room-name">{g.name}</h2>
+                    {/* Con una sala scelta il nome è già nella tendina. */}
+                    <h2 className={choice === 'all' ? 'waiter__room-name' : 'sr-only'}>{g.name}</h2>
                     {rows(g.tables)}
                   </section>
                 ))}
