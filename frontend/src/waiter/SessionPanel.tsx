@@ -4,6 +4,7 @@ import { api, type OrderItem, type PaymentOut, type StaffTable } from '../api/cl
 import { parseMoney } from '../lib/money'
 import { Icon } from '../ui/Icon'
 import { CenterMessage } from '../ui/layout'
+import { PaidItems } from '../ui/PaidItems'
 import { Initial, Money, Progress } from '../ui/primitives'
 import { CloseDialog } from './CloseDialog'
 import { CashierDialog } from './CashierDialog'
@@ -372,43 +373,54 @@ function PaymentRow({
 }) {
   const online = payment.method === 'ONLINE'
   return (
-    <li className="card pop" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-      <Initial name={payment.customer_nickname} size={36} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{payment.customer_nickname}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Icon name={online ? 'card' : 'cash'} size={12} />
-          {online ? 'Online' : 'Alla cassa'} · {paymentModeLabel(payment.mode)}
-          {payment.people > 1 && ` · ${payment.people} persone`}
-        </div>
-        {payment.recorded_by_username && (
-          <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-            Registrato da {payment.recorded_by_username}
+    <li className="card pop" style={{ padding: '12px 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Initial name={payment.customer_nickname} size={36} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{payment.customer_nickname}</div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Icon name={online ? 'card' : 'cash'} size={12} />
+            {online ? 'Online' : 'Alla cassa'} · {paymentModeLabel(payment.mode)}
+            {payment.people > 1 && ` · ${payment.people} persone`}
           </div>
+          {payment.recorded_by_username && (
+            <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+              Registrato da {payment.recorded_by_username}
+            </div>
+          )}
+        </div>
+        <Money cents={parseMoney(payment.amount)} style={{ fontWeight: 700, fontSize: 14 }} />
+        {payment.status === 'COMPLETED' && (
+          <span className="chip chip--ok" style={{ fontSize: 11 }}>
+            <Icon name="check" size={12} /> Incassato
+          </span>
+        )}
+        {payment.status === 'PENDING' && (
+          <span className="chip chip--warn" style={{ fontSize: 11 }}>
+            <Icon name="clock" size={12} /> In attesa
+          </span>
+        )}
+        {payment.status === 'CASH' && (
+          <button
+            type="button"
+            className="btn btn--ok"
+            style={{ padding: '8px 13px', fontSize: 13 }}
+            aria-label={`Conferma contanti di ${payment.customer_nickname}`}
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            Conferma
+          </button>
         )}
       </div>
-      <Money cents={parseMoney(payment.amount)} style={{ fontWeight: 700, fontSize: 14 }} />
-      {payment.status === 'COMPLETED' && (
-        <span className="chip chip--ok" style={{ fontSize: 11 }}>
-          <Icon name="check" size={12} /> Incassato
-        </span>
-      )}
-      {payment.status === 'PENDING' && (
-        <span className="chip chip--warn" style={{ fontSize: 11 }}>
-          <Icon name="clock" size={12} /> In attesa
-        </span>
-      )}
-      {payment.status === 'CASH' && (
-        <button
-          type="button"
-          className="btn btn--ok"
-          style={{ padding: '8px 13px', fontSize: 13 }}
-          aria-label={`Conferma contanti di ${payment.customer_nickname}`}
-          disabled={busy}
-          onClick={onConfirm}
-        >
-          Conferma
-        </button>
+      {payment.items.length > 0 && (
+        <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', color: 'var(--text-2)' }}>
+          <PaidItems
+            items={payment.items}
+            payment={payment}
+            label={`Piatti del pagamento di ${payment.customer_nickname}`}
+          />
+        </div>
       )}
     </li>
   )

@@ -242,9 +242,16 @@ class QuoteOut(BaseModel):
     extras_amount: Decimal = Decimal("0.00")
 
 
-class PaymentOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class PaidItemOut(BaseModel):
+    """Un piatto coperto da un pagamento, al prezzo dell'ordine."""
 
+    name: str
+    quantity: int
+    unit_price: Decimal
+    extra: bool = False
+
+
+class PaymentOut(BaseModel):
     id: int
     session_id: int
     amount: Decimal
@@ -255,6 +262,9 @@ class PaymentOut(BaseModel):
     people: int = 1
     # Solo per lo staff: chi l'ha registrato alla cassa (vuoto per i pagamenti dei clienti).
     recorded_by_username: str | None = None
+    # I piatti che il pagamento copre: vuoto per una quota o un importo libero senza extra.
+    # Solo per chi paga e per lo staff: gli altri commensali vedono `PublicPaymentOut`.
+    items: list[PaidItemOut] = []
 
 
 class PaymentListOut(BaseModel):

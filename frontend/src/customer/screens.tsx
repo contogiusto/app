@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type PublicSession, type PublicTable } from '../api/client'
+import { api, type PaidItem, type PublicSession, type PublicTable } from '../api/client'
 import { loginUrl } from '../account/redirect'
-import { parseMoney } from '../lib/money'
+import { paidItemsCents, parseMoney } from '../lib/money'
 import { Icon, type IconName } from '../ui/Icon'
 import { Body, Footer, Head, Screen } from '../ui/layout'
+import { PaidItems } from '../ui/PaidItems'
 import { CategoryDot, Initial, Money, Progress, Stepper } from '../ui/primitives'
 import { extraItems, fullName, initialItems, remaining, tableProgress, type Selection } from './logic'
 import type { MyPayment } from './storage'
 
 type PayMethod = 'ONLINE' | 'CASH'
+
+/** Il pagamento di questa persona; senza `mode` e `items` se il browser non ne ha il dettaglio. */
+type Mine = Pick<MyPayment, 'amount' | 'method' | 'mode' | 'items'>
 
 function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null
@@ -232,6 +236,7 @@ export function Hub({
   notice,
   canSplit = true,
   myExtrasCents = 0,
+  myExtras = [],
   onLogout,
   onPay,
   onChooseSplit,
@@ -241,7 +246,7 @@ export function Hub({
   table: PublicTable
   session: PublicSession
   me: string
-  mine: Pick<MyPayment, 'amount' | 'method'> | null
+  mine: Mine | null
   /** C'è un account collegato (il nome è quello dell'account). */
   account: boolean
   /** Avviso da mostrare sopra la quota (es. il tavolo è appena passato alla romana). */
@@ -250,6 +255,8 @@ export function Hub({
   canSplit?: boolean
   /** Extra già pagati da questa persona (pagamenti a parte, ADR 0005). */
   myExtrasCents?: number
+  /** Il loro dettaglio, se questo browser li ha pagati. */
+  myExtras?: PaidItem[]
   onLogout: () => void
   onPay: () => void
   onChooseSplit: () => void
@@ -272,6 +279,18 @@ export function Hub({
     <button type="button" className="btn btn--ghost btn--block" onClick={onPayExtras}>
       <Icon name="receipt" size={18} /> Paga i tuoi extra
     </button>
+  )
+
+  // Il totale viene dal server; il dettaglio c'è solo se questo browser ha pagato tutti gli extra.
+  const extrasPaid = myExtrasCents > 0 && (
+    <div style={{ color: 'var(--ok-deep)', marginTop: 8 }}>
+      <p style={{ fontSize: 13.5 }}>
+        Extra pagati: <Money cents={myExtrasCents} />
+      </p>
+      {paidItemsCents(myExtras) === myExtrasCents && (
+        <PaidItems items={myExtras} label="Extra pagati" tagExtras={false} />
+      )}
+    </div>
   )
 
   const paidLabel = (
@@ -358,13 +377,18 @@ export function Hub({
                 <Icon name="check" size={18} stroke={2.4} />
               </div>
               <h3 style={{ fontSize: 17, color: 'var(--ok-deep)' }}>
-                {mine.method === 'ONLINE' ? 'Quota saldata online' : 'Pagherai alla cassa'}
+                {mine.method === 'CASH'
+                  ? 'Pagherai alla cassa'
+                  : mine.mode === 'OWN'
+                    ? 'Hai pagato i tuoi piatti'
+                    : 'Quota saldata online'}
               </h3>
             </div>
             <p style={{ fontSize: 13.5, color: 'var(--ok-deep)' }}>
               {mine.method === 'ONLINE' ? (
                 <>
-                  Hai pagato <Money cents={parseMoney(mine.amount)} />. Grazie!
+                  {mine.mode === 'OWN' ? 'Totale' : 'Hai pagato'} <Money cents={parseMoney(mine.amount)} />.
+                  Grazie!
                 </>
               ) : (
                 <>
@@ -373,11 +397,12 @@ export function Hub({
                 </>
               )}
             </p>
-            {myExtrasCents > 0 && (
-              <p style={{ fontSize: 13, color: 'var(--ok-deep)', marginTop: 4 }}>
-                Extra pagati: <Money cents={myExtrasCents} />
-              </p>
+            {mine.items && mine.items.length > 0 && (
+              <div style={{ color: 'var(--ok-deep)', marginTop: 8 }}>
+                <PaidItems items={mine.items} payment={mine} label={mine.method === 'CASH' ? 'Piatti da saldare' : undefined} />
+              </div>
             )}
+            {extrasPaid}
             {payExtras && <div style={{ marginTop: 12 }}>{payExtras}</div>}
             <PostPaymentNote signedIn={account} />
           </section>
@@ -402,6 +427,7 @@ export function Hub({
               onChooseSplit={onChooseSplit}
               onChooseOwn={onChooseOwn}
             />
+            {extrasPaid}
           </section>
         )}
 
@@ -1044,16 +1070,23 @@ const CONFETTI: [number, string][] = [
 export function Settled({
   restaurantName,
   mine,
+  extras = [],
   signedIn,
 }: {
   restaurantName: string
-  mine: Pick<MyPayment, 'amount' | 'method'>
+  /** Assente se questa persona ha pagato solo degli extra. */
+  mine: Mine | null
+  /** Extra pagati a parte. */
+  extras?: PaidItem[]
   signedIn: boolean
 }) {
+  const mineItems = mine?.items ?? []
+  const hasItems = mineItems.length > 0
   return (
     <Screen>
       <main
-        style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, padding: '0 30px', textAlign: 'center' }}
+        // Con molti piatti l'elenco supera lo schermo: scorre qui (`safe`: senza tagliare la cima).
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 18, padding: '32px 30px', textAlign: 'center' }}
       >
         <div className="success-badge" aria-hidden="true">
           <span className="success-badge__ring" />
@@ -1076,9 +1109,27 @@ export function Settled({
         <p style={{ color: 'var(--text-2)', fontSize: 15.5, lineHeight: 1.5 }}>
           Il conto è chiuso. Grazie per aver cenato da {restaurantName}!
         </p>
-        <div className="chip chip--ok" style={{ marginTop: 4 }}>
-          La tua quota: <Money cents={parseMoney(mine.amount)} /> · {mine.method === 'ONLINE' ? 'Online' : 'Cassa'}
-        </div>
+        {mine && (
+          <div className="chip chip--ok" style={{ marginTop: 4 }}>
+            {hasItems ? 'Hai pagato' : 'La tua quota'}: <Money cents={parseMoney(mine.amount)} /> ·{' '}
+            {mine.method === 'ONLINE' ? 'Online' : 'Cassa'}
+          </div>
+        )}
+        {mine && hasItems && (
+          <div className="card" style={{ alignSelf: 'stretch', padding: '10px 16px' }}>
+            <PaidItems items={mineItems} payment={mine} />
+          </div>
+        )}
+        {extras.length > 0 && (
+          <>
+            <div className="chip chip--ok">
+              Extra pagati: <Money cents={paidItemsCents(extras)} />
+            </div>
+            <div className="card" style={{ alignSelf: 'stretch', padding: '10px 16px' }}>
+              <PaidItems items={extras} label="Extra pagati" tagExtras={false} />
+            </div>
+          </>
+        )}
         <PostPaymentNote signedIn={signedIn} tone="plain" />
       </main>
     </Screen>

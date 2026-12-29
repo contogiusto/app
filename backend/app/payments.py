@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import Conflict, Invalid, NotFound
 from app.models import (
+    MenuItem,
     OrderItem,
     Payment,
     PaymentItem,
@@ -68,6 +69,37 @@ def quantita_pagate(db: Session, session_id: int) -> dict[int, int]:
         .group_by(PaymentItem.order_item_id)
     ).all()
     return {order_item_id: int(qty) for order_item_id, qty in rows}
+
+
+@dataclass(frozen=True)
+class VocePagata:
+    nome: str
+    quantita: int
+    prezzo: Decimal
+    extra: bool
+
+
+def voci_pagate(db: Session, payment_ids: list[int]) -> dict[int, list[VocePagata]]:
+    """I piatti coperti da ogni pagamento (una sola query), al prezzo dell'ordine. Un pagamento
+    senza voci (quota o importo libero) non compare."""
+    voci: dict[int, list[VocePagata]] = {}
+    if not payment_ids:
+        return voci
+    for payment_id, nome, quantita, prezzo, extra in db.execute(
+        select(
+            PaymentItem.payment_id,
+            MenuItem.name,
+            PaymentItem.quantity,
+            OrderItem.unit_price,
+            OrderItem.extra,
+        )
+        .join(OrderItem, OrderItem.id == PaymentItem.order_item_id)
+        .join(MenuItem, MenuItem.id == OrderItem.menu_item_id)
+        .where(PaymentItem.payment_id.in_(payment_ids))
+        .order_by(PaymentItem.id)
+    ):
+        voci.setdefault(payment_id, []).append(VocePagata(nome, quantita, prezzo, extra))
+    return voci
 
 
 @dataclass(frozen=True)

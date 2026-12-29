@@ -9,6 +9,7 @@ from app.routers.sessions import esito_sessione
 from app.schemas import (
     CashierPaymentIn,
     ModeIn,
+    PaidItemOut,
     PaymentIn,
     PaymentListOut,
     PaymentOut,
@@ -16,6 +17,41 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/api", tags=["payments"])
+
+
+def esiti_pagamenti(db: DbSession, pagamenti: list[Payment]) -> list[PaymentOut]:
+    """Le risposte dei pagamenti, con i piatti coperti e chi li ha registrati alla cassa."""
+    voci = payments.voci_pagate(db, [p.id for p in pagamenti])
+    ids_autori = {p.recorded_by for p in pagamenti if p.recorded_by is not None}
+    autori = (
+        dict(
+            db.execute(select(AppUser.id, AppUser.username).where(AppUser.id.in_(ids_autori))).all()
+        )
+        if ids_autori
+        else {}
+    )
+    return [
+        PaymentOut(
+            id=p.id,
+            session_id=p.session_id,
+            amount=p.amount,
+            mode=p.mode,
+            method=p.method,
+            status=p.status,
+            customer_nickname=p.customer_nickname,
+            people=p.people,
+            recorded_by_username=autori.get(p.recorded_by),
+            items=[
+                PaidItemOut(name=v.nome, quantity=v.quantita, unit_price=v.prezzo, extra=v.extra)
+                for v in voci.get(p.id, [])
+            ],
+        )
+        for p in pagamenti
+    ]
+
+
+def esito_pagamento(db: DbSession, payment: Payment) -> PaymentOut:
+    return esiti_pagamenti(db, [payment])[0]
 
 
 @router.put("/sessions/{session_id}/mode", dependencies=[SessioneDelRistorante])
@@ -48,7 +84,7 @@ def crea_pagamento(
         expected_amount=data.expected_amount,
     )
     db.commit()
-    return PaymentOut.model_validate(payment)
+    return esito_pagamento(db, payment)
 
 
 @router.post(
@@ -67,15 +103,7 @@ def registra_alla_cassa(
         db, session_id, staff.id, selezione, data.amount, data.people
     )
     db.commit()
-    return _con_autore(db, payment)
-
-
-def _con_autore(db: DbSession, payment: Payment) -> PaymentOut:
-    out = PaymentOut.model_validate(payment)
-    if payment.recorded_by is not None:
-        autore = db.get(AppUser, payment.recorded_by)
-        out.recorded_by_username = autore.username if autore else None
-    return out
+    return esito_pagamento(db, payment)
 
 
 @router.get("/sessions/{session_id}/payments", dependencies=[SessioneDelRistorante])
@@ -84,7 +112,7 @@ def elenco_pagamenti(session_id: int, db: DbSession, _staff: StaffUser) -> Payme
         raise NotFound("Sessione non trovata")
     pagamenti, pagato, residuo = payments.riepilogo(db, session_id)
     return PaymentListOut(
-        items=[_con_autore(db, p) for p in pagamenti],
+        items=esiti_pagamenti(db, pagamenti),
         paid_total=pagato,
         remaining=residuo,
     )
@@ -104,7 +132,7 @@ def conferma_contanti(
         raise NotFound("Pagamento non trovato")
     payment = payments.conferma_contanti(db, payment_id)
     db.commit()
-    return PaymentOut.model_validate(payment)
+    return esito_pagamento(db, payment)
 
 
 @router.post("/sessions/{session_id}/close", dependencies=[SessioneDelRistorante])
