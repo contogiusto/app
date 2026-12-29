@@ -142,7 +142,9 @@ export default function PrivacyPage({ config = PRIVACY_CONFIG }: { config?: Priv
         <p>
           Quando accedi, il browser conserva nel <em>localStorage</em> il tuo accesso (un token e i
           dati del profilo) per non chiederti la password a ogni visita: lo cancelli con “Esci”.
-          Non usiamo cookie di tracciamento né strumenti di statistica.
+          Al tavolo ricorda anche il nome che hai indicato, l’accesso al tavolo e il riepilogo di
+          ciò che hai pagato (importo e piatti), per mostrartelo se riapri la pagina: il riepilogo
+          non si mostra più dopo 6 ore. Non usiamo cookie di tracciamento né strumenti di statistica.
         </p>
 
         <h2>Chi ospita i dati</h2>

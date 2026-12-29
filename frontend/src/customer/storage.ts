@@ -4,7 +4,7 @@
  * l'app funziona lo stesso, solo senza memoria.
  */
 
-import type { PaymentIn } from '../api/client'
+import type { PaidItem, PaymentIn, PaymentMode } from '../api/client'
 
 /** `account`: il nome viene dall'account collegato (non digitato): se si esce non vale più. */
 export type Identity = { sessionId: number; name: string; account?: boolean }
@@ -14,7 +14,12 @@ export type MyPayment = {
   amount: string
   method: PaymentIn['method']
   paidAt: number
+  /** Come ha pagato e quali piatti: mancano nei pagamenti salvati prima dell'intent 0012. */
+  mode?: PaymentMode
+  items?: PaidItem[]
 }
+/** Extra pagati a parte (0 persone): si accumulano e non sostituiscono il pagamento. */
+export type MyExtras = { sessionId: number; items: PaidItem[]; paidAt: number }
 
 /** Dopo questo tempo un pagamento ricordato non vale più per il messaggio "tavolo saldato". */
 const PAYMENT_MEMORY_MS = 6 * 60 * 60 * 1000
@@ -63,3 +68,9 @@ export function loadMyPayment(tableId: number, now = Date.now()): MyPayment | nu
 }
 export const saveMyPayment = (tableId: number, payment: MyPayment) =>
   write(tableId, 'payment', payment)
+
+export function loadMyExtras(tableId: number, now = Date.now()): MyExtras | null {
+  const extras = read<MyExtras>(tableId, 'extras')
+  return extras && now - extras.paidAt < PAYMENT_MEMORY_MS ? extras : null
+}
+export const saveMyExtras = (tableId: number, extras: MyExtras) => write(tableId, 'extras', extras)

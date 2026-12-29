@@ -15,3 +15,7 @@ const eur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' 
 export function formatMoney(cents: number): string {
   return eur.format(cents / 100)
 }
+
+/** Somma dei piatti coperti da un pagamento, in centesimi. */
+export const paidItemsCents = (items: { unit_price: string; quantity: number }[]) =>
+  items.reduce((sum, item) => sum + parseMoney(item.unit_price) * item.quantity, 0)

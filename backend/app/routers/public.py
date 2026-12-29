@@ -30,6 +30,7 @@ from app.models import (
 )
 from app.routers.menu import elenco_menu
 from app.routers.orders import totale_sessione
+from app.routers.payments import esito_pagamento
 from app.schemas import (
     MenuItemOut,
     ModeIn,
@@ -243,4 +244,4 @@ def paga(
         expected_amount=data.expected_amount,
     )
     db.commit()
-    return PaymentOut.model_validate(payment)
+    return esito_pagamento(db, payment)
