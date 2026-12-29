@@ -187,7 +187,7 @@ describe('elenco tavoli', () => {
     const free = await screen.findByRole('link', { name: /Tavolo 1/ })
     expect(free).toHaveTextContent('Libero')
     const busy = await screen.findByRole('link', { name: /Tavolo 2, 4 coperti/ })
-    expect(busy).toHaveTextContent('25%')
+    expect(busy).toHaveTextContent('25% pagamenti')
     expect(busy).not.toHaveTextContent('contanti da confermare')
     expect(screen.getByRole('link', { name: /Tavolo 3/ })).toHaveTextContent(
       '2 contanti da confermare',

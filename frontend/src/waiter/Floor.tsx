@@ -68,7 +68,7 @@ function TableRow({ table, summary }: { table: StaffTable; summary?: OpenSession
   const detail = !isOpen
     ? 'Libero'
     : summary
-      ? `${summary.coperti} coperti · ${percent}%`
+      ? `${summary.coperti} coperti · ${percent}% pagamenti`
       : 'Sessione aperta'
   const label = [`Tavolo ${table.number}`, detail, cash > 0 && cashLabel(cash)]
     .filter(Boolean)

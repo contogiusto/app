@@ -1,7 +1,7 @@
 /* Sala: a sinistra i tavoli, a destra il tavolo scelto. Su schermi stretti si vede una cosa per volta. */
 .waiter {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
