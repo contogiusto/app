@@ -84,13 +84,55 @@ class MenuItemOut(BaseModel):
     available: bool
 
 
+class RoomIn(BaseModel):
+    # La lunghezza si controlla dopo aver compresso gli spazi (app/names.py).
+    name: Annotated[str, Field(max_length=200)]
+
+
+class RoomOut(BaseModel):
+    id: int
+    name: str
+    position: int
+    table_count: int
+
+
+class RoomOrderIn(BaseModel):
+    ids: Annotated[list[int], Field(max_length=200)]
+
+
+class TableRoomOut(BaseModel):
+    """La sala di un tavolo, dentro l'elenco dei tavoli."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    position: int
+
+
 class TableIn(BaseModel):
     number: Annotated[int, Field(ge=1, le=9999)]
+    room_id: int | None = None
+
+
+class TablesBulkIn(BaseModel):
+    # I limiti (ordine, 1-9999, quanti per volta) stanno in app/rooms.py, con un messaggio chiaro.
+    first: int
+    last: int
+    room_id: int | None = None
+
+
+class TablesRoomIn(BaseModel):
+    table_ids: Annotated[list[int], Field(min_length=1, max_length=500)]
+    # Obbligatorio, anche nullo («Senza sala»): dimenticarlo non deve svuotare la sala.
+    room_id: int | None
 
 
 class TableOut(BaseModel):
     id: int
     number: int
+    # Nullo = «Senza sala».
+    room: TableRoomOut | None
     # Id della sessione aperta sul tavolo, se c'e'.
     open_session_id: int | None
 

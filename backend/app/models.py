@@ -167,6 +167,20 @@ class MenuItem(Base):
     available: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
+class Room(Base):
+    """Sala di un ristorante (intent 0013): raggruppa i tavoli. È facoltativa."""
+
+    __tablename__ = "room"
+    __table_args__ = (
+        Index("uq_room_name", "restaurant_id", func.lower(text("name")), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    position: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+
 class RestaurantTable(Base):
     __tablename__ = "restaurant_table"
     __table_args__ = (UniqueConstraint("restaurant_id", "number", name="uq_table_number"),)
@@ -175,6 +189,10 @@ class RestaurantTable(Base):
     restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), index=True)
     number: Mapped[int]
     qr_token: Mapped[str] = mapped_column(String(64), unique=True)
+    # Nullo = «Senza sala». Eliminando la sala il DB lo svuota: il tavolo non si perde mai.
+    room_id: Mapped[int | None] = mapped_column(
+        ForeignKey("room.id", ondelete="SET NULL"), index=True
+    )
 
 
 class TableSession(Base):

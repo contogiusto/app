@@ -839,6 +839,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco Sale
+         * @description Sale del ristorante nell'ordine scelto, anche quelle senza tavoli.
+         */
+        get: operations["elenco_sale_api_rooms_get"];
+        put?: never;
+        /** Crea Sala */
+        post: operations["crea_sala_api_rooms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Riordina Sale */
+        put: operations["riordina_sale_api_rooms_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rinomina Sala */
+        put: operations["rinomina_sala_api_rooms__room_id__put"];
+        post?: never;
+        /**
+         * Elimina Sala
+         * @description Elimina la sala; i suoi tavoli restano, senza sala.
+         */
+        delete: operations["elimina_sala_api_rooms__room_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions": {
         parameters: {
             query?: never;
@@ -1041,11 +1100,54 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Elenco Tavoli */
+        /**
+         * Elenco Tavoli
+         * @description Tavoli in ordine di numero, ognuno con la sua sala (il cameriere li legge a ogni polling).
+         */
         get: operations["elenco_tavoli_api_tables_get"];
         put?: never;
         /** Crea Tavolo */
         post: operations["crea_tavolo_api_tables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crea Tavoli
+         * @description Crea un intervallo di tavoli: tutti, oppure nessuno se un numero esiste già (409).
+         */
+        post: operations["crea_tavoli_api_tables_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sposta Tavoli
+         * @description Mette i tavoli in una sala, o in «Senza sala» con `room_id` nullo.
+         */
+        put: operations["sposta_tavoli_api_tables_room_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1824,6 +1926,27 @@ export interface components {
             /** Slug */
             slug?: string | null;
         };
+        /** RoomIn */
+        RoomIn: {
+            /** Name */
+            name: string;
+        };
+        /** RoomOrderIn */
+        RoomOrderIn: {
+            /** Ids */
+            ids: number[];
+        };
+        /** RoomOut */
+        RoomOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Table Count */
+            table_count: number;
+        };
         /** SessionIn */
         SessionIn: {
             /** Coperti */
@@ -2078,6 +2201,8 @@ export interface components {
         TableIn: {
             /** Number */
             number: number;
+            /** Room Id */
+            room_id?: number | null;
         };
         /** TableOut */
         TableOut: {
@@ -2087,6 +2212,35 @@ export interface components {
             number: number;
             /** Open Session Id */
             open_session_id: number | null;
+            room: components["schemas"]["TableRoomOut"] | null;
+        };
+        /**
+         * TableRoomOut
+         * @description La sala di un tavolo, dentro l'elenco dei tavoli.
+         */
+        TableRoomOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+        };
+        /** TablesBulkIn */
+        TablesBulkIn: {
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
+            /** Room Id */
+            room_id?: number | null;
+        };
+        /** TablesRoomIn */
+        TablesRoomIn: {
+            /** Room Id */
+            room_id: number | null;
+            /** Table Ids */
+            table_ids: number[];
         };
         /** TokenResponse */
         TokenResponse: {
@@ -3851,6 +4005,156 @@ export interface operations {
             };
         };
     };
+    elenco_sale_api_rooms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOut"][];
+                };
+            };
+        };
+    };
+    crea_sala_api_rooms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    riordina_sale_api_rooms_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rinomina_sala_api_rooms__room_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    elimina_sala_api_rooms__room_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     apri_sessione_api_sessions_post: {
         parameters: {
             query?: never;
@@ -4307,6 +4611,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TableOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crea_tavoli_api_tables_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TablesBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sposta_tavoli_api_tables_room_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TablesRoomIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

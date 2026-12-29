@@ -4,6 +4,7 @@ A fine test le tabelle vengono svuotate: gli altri test contano le righe e non d
 nulla di questi.
 """
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
@@ -26,8 +27,8 @@ from app.models import (
 TOKEN = "token-concorrenza"
 H = {"X-Table-Token": TOKEN}
 TABELLE = (
-    "payment_item, payment, order_item, table_session, restaurant_table, menu_item, restaurant, "
-    "rate_limit_counter"
+    "payment_item, payment, order_item, table_session, restaurant_table, room, menu_item, "
+    "restaurant, rate_limit_counter"
 )
 
 
@@ -153,7 +154,7 @@ def test_login_sbagliato_parallelo_non_supera_il_limite(orologio, engine, monkey
             conn.execute(text("TRUNCATE rate_limit_counter"))
 
 
-def _header_staff(sessione_id):
+def _header_staff(sessione_id, ruolo="WAITER"):
     from app.models import AppUser, UserRole
     from app.security import create_access_token, hash_password
 
@@ -161,9 +162,9 @@ def _header_staff(sessione_id):
         sessione = db.get(TableSession, sessione_id)
         ristorante_id = sessione.table.restaurant_id
         utente = AppUser(
-            username="cassa",
+            username=f"cassa-{ruolo.lower()}",
             password_hash=hash_password("pw-di-test"),
-            role=UserRole.WAITER,
+            role=UserRole(ruolo),
             restaurant_id=ristorante_id,
         )
         db.add(utente)
@@ -509,3 +510,79 @@ def test_prenotazione_inviata_mentre_si_elimina_l_account(dati_committati, monke
         r = db.query(Reservation).one()
         assert (r.status, r.customer_id) == ("CANCELLED", None)
         assert (r.name, r.email, r.phone, r.token) == (None, None, None, None)
+
+
+def test_intervalli_sovrapposti_in_parallelo_ne_passa_uno_solo(dati_committati):
+    """Tutti o nessuno, anche se due admin creano insieme numeri in comune (mai 500)."""
+    _, sessione_id, _ = dati_committati(coperti=2, quantita=1)
+    header = _header_staff(sessione_id, "ADMIN")
+
+    def _colpo(i):
+        with TestClient(app) as client:
+            corpo = {"first": 100 + i, "last": 150 + i}
+            return client.post("/api/tables/bulk", json=corpo, headers=header)
+
+    risposte = _in_parallelo(5, _colpo)
+
+    assert sorted(r.status_code for r in risposte) == [201, 409, 409, 409, 409]
+    with SessionLocal() as db:
+        assert db.query(RestaurantTable).count() == 1 + 51
+
+
+def test_sala_eliminata_mentre_ci_si_spostano_i_tavoli(dati_committati):
+    """O lo spostamento arriva prima (poi il tavolo resta senza sala) o trova 404: mai 500."""
+    from app.models import Room
+
+    tavolo_id, sessione_id, _ = dati_committati(coperti=2, quantita=1)
+    header = _header_staff(sessione_id, "ADMIN")
+    for giro in range(5):
+        with SessionLocal() as db:
+            tavolo = db.get(RestaurantTable, tavolo_id)
+            sala = Room(restaurant_id=tavolo.restaurant_id, name=f"Sala {giro}")
+            db.add(sala)
+            db.commit()
+            sala_id = sala.id
+
+        def _colpo(i, sala_id=sala_id):
+            with TestClient(app) as client:
+                if i == 0:
+                    return client.delete(f"/api/rooms/{sala_id}", headers=header).status_code
+                corpo = {"table_ids": [tavolo_id], "room_id": sala_id}
+                return client.put("/api/tables/room", json=corpo, headers=header).status_code
+
+        esiti = _in_parallelo(4, _colpo)
+        assert esiti[0] == 204
+        assert set(esiti[1:]) <= {204, 404}
+        with SessionLocal() as db:
+            assert db.get(RestaurantTable, tavolo_id).room_id is None
+
+
+def test_spostamento_aspetta_l_eliminazione_in_corso_e_da_404(dati_committati):
+    """Gara resa certa: la sala è già eliminata ma non committata quando parte lo spostamento."""
+    from app import rooms
+    from app.errors import NotFound
+    from app.models import Room
+
+    tavolo_id, _, _ = dati_committati(coperti=2, quantita=1)
+    with SessionLocal() as elimina, ThreadPoolExecutor(max_workers=1) as pool:
+        ristorante_id = elimina.get(RestaurantTable, tavolo_id).restaurant_id
+        sala = Room(restaurant_id=ristorante_id, name="Terrazza")
+        elimina.add(sala)
+        elimina.commit()
+        sala_id = sala.id
+        rooms.elimina(elimina, ristorante_id, sala_id)
+
+        def _sposta():
+            with SessionLocal() as db:
+                rooms.sposta_tavoli(db, ristorante_id, [tavolo_id], sala_id)
+                db.commit()
+
+        futuro = pool.submit(_sposta)
+        try:
+            time.sleep(0.3)
+            aspettava = not futuro.done()
+        finally:
+            elimina.commit()  # sempre, altrimenti lo spostamento resterebbe in attesa del lock
+        assert aspettava
+        with pytest.raises(NotFound):
+            futuro.result(timeout=10)

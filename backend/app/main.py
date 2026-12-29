@@ -16,6 +16,7 @@ from app.routers import (
     public,
     reservations,
     reservations_public,
+    rooms,
     sessions,
     staff_users,
     stats,
@@ -28,6 +29,7 @@ app = FastAPI(title="Conto Giusto API", docs_url="/api/docs", openapi_url="/api/
 app.include_router(auth.router)
 app.include_router(customer.router)
 app.include_router(menu.router)
+app.include_router(rooms.router)
 app.include_router(tables.router)
 app.include_router(sessions.router)
 app.include_router(orders.router)
