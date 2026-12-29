@@ -58,13 +58,31 @@ def _per_nome(db: Session, restaurant_id: int, nome: str) -> Room | None:
 
 
 def _o_404(db: Session, restaurant_id: int, room_id: int) -> Room:
-    sala = db.get(Room, room_id)
-    if sala is None or sala.restaurant_id != restaurant_id:
+    """La sala da modificare, bloccata: se un altro admin l'ha appena eliminata è un 404."""
+    sala = db.scalar(
+        select(Room)
+        .where(Room.id == room_id, Room.restaurant_id == restaurant_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if sala is None:
         raise NotFound("Sala non trovata")
     return sala
 
 
-def per_tavoli(db: Session, restaurant_id: int, room_id: int | None) -> Room | None:
+def _blocca_tavoli(db: Session, *condizioni) -> list[int]:
+    """Blocca i tavoli sempre in ordine di id: due scritture sugli stessi non si incrociano."""
+    return list(
+        db.scalars(
+            select(RestaurantTable.id)
+            .where(*condizioni)
+            .order_by(RestaurantTable.id)
+            .with_for_update(key_share=True)
+        )
+    )
+
+
+def blocca_sala(db: Session, restaurant_id: int, room_id: int | None) -> Room | None:
     """La sala in cui mettere dei tavoli, bloccata: se un altro admin la elimina adesso aspetta
     noi; se l'ha appena eliminata si risponde 404 invece di violare la chiave esterna."""
     if room_id is None:
@@ -112,12 +130,22 @@ def rinomina(db: Session, restaurant_id: int, room_id: int, nome: str) -> Room:
 
 def elimina(db: Session, restaurant_id: int, room_id: int) -> None:
     """I tavoli restano: il DB li mette in «Senza sala» (ON DELETE SET NULL)."""
-    db.delete(_o_404(db, restaurant_id, room_id))
+    sala = _o_404(db, restaurant_id, room_id)
+    _blocca_tavoli(db, RestaurantTable.room_id == room_id)
+    db.delete(sala)
     db.flush()
 
 
 def riordina(db: Session, restaurant_id: int, ids: list[int]) -> list[Room]:
-    sale = {s.id: s for s in elenco(db, restaurant_id)}
+    # Bloccate, in ordine di id: una sala eliminata nel frattempo dà 422, non un errore.
+    bloccate = db.scalars(
+        select(Room)
+        .where(Room.restaurant_id == restaurant_id)
+        .order_by(Room.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    sale = {s.id: s for s in bloccate}
     if len(ids) != len(set(ids)) or set(ids) != set(sale):
         raise Invalid("L'elenco delle sale è cambiato: ricarica la pagina e riprova")
     for posizione, room_id in enumerate(ids):
@@ -163,7 +191,7 @@ def crea_tavoli(
         raise Invalid(f"I numeri dei tavoli vanno da 1 a {MAX_NUMERO}")
     if ultimo - primo + 1 > MAX_TAVOLI_PER_VOLTA:
         raise Invalid(f"Puoi creare al massimo {MAX_TAVOLI_PER_VOLTA} tavoli per volta")
-    sala = per_tavoli(db, restaurant_id, room_id)
+    sala = blocca_sala(db, restaurant_id, room_id)
     occupati = _occupati(db, restaurant_id, primo, ultimo)
     if occupati:
         raise _conflitto(occupati)
@@ -186,14 +214,12 @@ def sposta_tavoli(
     db: Session, restaurant_id: int, table_ids: list[int], room_id: int | None
 ) -> None:
     """Cambia solo la sala: numero, QR e conto aperto restano com'erano."""
-    per_tavoli(db, restaurant_id, room_id)
+    blocca_sala(db, restaurant_id, room_id)
     ids = set(table_ids)
-    trovati = db.scalar(
-        select(func.count())
-        .select_from(RestaurantTable)
-        .where(RestaurantTable.id.in_(ids), RestaurantTable.restaurant_id == restaurant_id)
+    trovati = _blocca_tavoli(
+        db, RestaurantTable.id.in_(ids), RestaurantTable.restaurant_id == restaurant_id
     )
-    if trovati != len(ids):
+    if len(trovati) != len(ids):
         raise NotFound("Tavolo non trovato")
     db.execute(
         update(RestaurantTable)

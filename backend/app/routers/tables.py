@@ -65,7 +65,7 @@ def elenco_tavoli(db: DbSession, _staff: StaffUser, restaurant_id: RestaurantId)
 def crea_tavolo(
     data: TableIn, db: DbSession, _admin: AdminUser, restaurant_id: RestaurantId
 ) -> TableOut:
-    sala = rooms.per_tavoli(db, restaurant_id, data.room_id)
+    sala = rooms.blocca_sala(db, restaurant_id, data.room_id)
     table = RestaurantTable(
         restaurant_id=restaurant_id,
         number=data.number,

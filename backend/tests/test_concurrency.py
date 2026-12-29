@@ -557,10 +557,20 @@ def test_sala_eliminata_mentre_ci_si_spostano_i_tavoli(dati_committati):
             assert db.get(RestaurantTable, tavolo_id).room_id is None
 
 
-def test_spostamento_aspetta_l_eliminazione_in_corso_e_da_404(dati_committati):
-    """Gara resa certa: la sala è già eliminata ma non committata quando parte lo spostamento."""
-    from app import rooms
-    from app.errors import NotFound
+@pytest.mark.parametrize(
+    ("operazione", "errore"),
+    [
+        ("sposta", "NotFound"),
+        ("rinomina", "NotFound"),
+        ("elimina", "NotFound"),
+        ("riordina", "Invalid"),
+    ],
+)
+def test_chi_trova_la_sala_in_eliminazione_aspetta_e_ha_un_errore_chiaro(
+    dati_committati, operazione, errore
+):
+    """Gara resa certa: la sala è già eliminata ma non committata quando parte l'altra richiesta."""
+    from app import errors, rooms
     from app.models import Room
 
     tavolo_id, _, _ = dati_committati(coperti=2, quantita=1)
@@ -572,17 +582,75 @@ def test_spostamento_aspetta_l_eliminazione_in_corso_e_da_404(dati_committati):
         sala_id = sala.id
         rooms.elimina(elimina, ristorante_id, sala_id)
 
-        def _sposta():
+        def _altra():
             with SessionLocal() as db:
-                rooms.sposta_tavoli(db, ristorante_id, [tavolo_id], sala_id)
+                if operazione == "sposta":
+                    rooms.sposta_tavoli(db, ristorante_id, [tavolo_id], sala_id)
+                elif operazione == "rinomina":
+                    rooms.rinomina(db, ristorante_id, sala_id, "Giardino")
+                elif operazione == "elimina":
+                    rooms.elimina(db, ristorante_id, sala_id)
+                else:
+                    rooms.riordina(db, ristorante_id, [sala_id])
                 db.commit()
 
-        futuro = pool.submit(_sposta)
+        futuro = pool.submit(_altra)
         try:
             time.sleep(0.3)
             aspettava = not futuro.done()
         finally:
-            elimina.commit()  # sempre, altrimenti lo spostamento resterebbe in attesa del lock
+            elimina.commit()  # sempre, altrimenti l'altra resterebbe in attesa del lock
         assert aspettava
-        with pytest.raises(NotFound):
+        with pytest.raises(getattr(errors, errore)):
             futuro.result(timeout=10)
+
+
+@pytest.mark.parametrize("operazione", ["sposta", "elimina"])
+def test_i_tavoli_si_bloccano_in_ordine_di_id_e_non_si_incrociano(dati_committati, operazione):
+    """Chi aspetta il primo tavolo non deve già tenere il secondo: sarebbe un deadlock."""
+    from sqlalchemy import select
+
+    from app import rooms
+    from app.models import Room
+
+    primo, _, _ = dati_committati(coperti=2, quantita=1)
+    with SessionLocal() as db:
+        ristorante_id = db.get(RestaurantTable, primo).restaurant_id
+        sala = Room(restaurant_id=ristorante_id, name="Terrazza")
+        db.add(sala)
+        db.flush()
+        altro = RestaurantTable(
+            restaurant_id=ristorante_id, number=999, qr_token="altro-token", room_id=sala.id
+        )
+        db.add(altro)
+        db.commit()
+        sala_id, secondo = sala.id, altro.id
+        # Riscritto dopo il secondo: senza un ordine esplicito Postgres lo troverebbe per ultimo.
+        db.get(RestaurantTable, primo).room_id = sala_id
+        db.commit()
+
+    def _blocca(db, tavolo_id):
+        db.execute(
+            select(RestaurantTable.id)
+            .where(RestaurantTable.id == tavolo_id)
+            .with_for_update(nowait=True)
+        )
+
+    def _altra():
+        with SessionLocal() as db:
+            if operazione == "sposta":
+                rooms.sposta_tavoli(db, ristorante_id, [secondo, primo], None)
+            else:
+                rooms.elimina(db, ristorante_id, sala_id)
+            db.commit()
+
+    with SessionLocal() as tiene, ThreadPoolExecutor(max_workers=1) as pool:
+        _blocca(tiene, primo)
+        futuro = pool.submit(_altra)
+        try:
+            time.sleep(0.5)
+            assert not futuro.done()
+            _blocca(tiene, secondo)  # errore se l'altra lo tiene già
+        finally:
+            tiene.rollback()
+        futuro.result(timeout=10)

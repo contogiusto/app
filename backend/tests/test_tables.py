@@ -1,7 +1,17 @@
+from decimal import Decimal
+
 import pytest
 
 from app.config import settings
-from app.models import Restaurant, RestaurantTable, Room, TableSession, UserRole
+from app.models import (
+    MenuItem,
+    OrderItem,
+    Restaurant,
+    RestaurantTable,
+    Room,
+    TableSession,
+    UserRole,
+)
 from app.routers.tables import qr_url
 
 
@@ -219,6 +229,25 @@ def test_sposta_piu_tavoli_senza_toccare_numero_qr_e_conto(client, db, tavolo, s
         f"/api/public/tables/{tavolo.id}", headers={"X-Table-Token": "token-iniziale"}
     )
     assert pubblica.status_code == 200
+    # Il cliente non solo vede il tavolo: ci paga anche.
+    piatto = MenuItem(
+        restaurant_id=tavolo.restaurant_id, name="Pizza", category="Primi", price=Decimal("8")
+    )
+    db.add(piatto)
+    db.flush()
+    db.add(
+        OrderItem(
+            session_id=sessione.id, menu_item_id=piatto.id, quantity=1, unit_price=piatto.price
+        )
+    )
+    db.flush()
+    pagamento = client.post(
+        f"/api/public/tables/{tavolo.id}/payments",
+        json={"method": "ONLINE", "customer_nickname": "Anna", "mode": "ROMANA"},
+        headers={"X-Table-Token": "token-iniziale"},
+    )
+    assert pagamento.status_code == 201
+    assert pagamento.json()["amount"] == "4.00"
 
     corpo = {"table_ids": [tavolo.id], "room_id": None}
     assert client.put("/api/tables/room", json=corpo, headers=admin).status_code == 204
