@@ -32,6 +32,9 @@ Raggi: 8, 12 (`--r-md`, bottoni e campi), 18 (card), 26, pillola per i chip. Bor
 - **Campo** `.field`: 16 px (niente zoom su iOS), bordo 1 px, focus con anello `--accent-tint`; **etichetta** `.field-label`.
 - **Card** `.card`, **chip** `.chip` (`--accent`, `--ok`, `--warn`, `--text`), **bottone icona** `.iconbtn` (40 px).
 - **Stati delle prenotazioni** (`reservations/StatusChip.tsx`): in attesa `.chip--warn`, confermata `.chip--ok`, rifiutata o disdetta `--danger-tint`/`--danger-deep`, annullata e scaduta `.chip` neutro. Gli orari sono radio a forma di bottone (`.res-time`), pieni d'accento se scelti.
+- **Filtro per sala** (`waiter/RoomFilter.tsx`): radio a forma di bottone da 44 px, pieno d'accento se scelto, con i contanti da confermare in zafferano. Va a capo su desktop, scorre su una riga sotto 820 px con «Tutte» (col totale) ferma a sinistra; resta in vista mentre l'elenco scorre.
+- **Scelta multipla** (`.pick`, `.move-bar` in `admin.css`): caselle compatte e barra fissa in basso con conteggio, destinazione e azione.
+- **Elenco di nomi ordinabile** (`admin/NamedListDialog.tsx`): categorie del menù e sale; la conferma di eliminazione si apre nella riga, non in una seconda finestra.
 - `.sr-only`: testo solo per i lettori di schermo.
 - Primitive e layout condivisi in `frontend/src/ui/`; modali in `admin/Modal.tsx` e `waiter/parts.tsx`.
 - **Card in evidenza** `.card--hero`: accento pieno con bagliore, testo bianco, bottone bianco; **una sola per schermata**, per la cifra che conta (la quota da pagare).
