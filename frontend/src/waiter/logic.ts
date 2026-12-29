@@ -19,3 +19,5 @@ export function paidRatio(paidCents: number, totalCents: number): number {
 
 // Etichette dei modi di pagamento: condivise con le statistiche del ristoratore.
 export { paymentModeLabel } from '../lib/paymentMode'
+
+export const cashLabel = (n: number) => `${n} ${n === 1 ? 'contante' : 'contanti'} da confermare`

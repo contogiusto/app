@@ -61,3 +61,79 @@
   outline: 3px solid var(--accent-tint);
   outline-offset: 2px;
 }
+
+/* Tavoli divisi per sala. */
+.room-section { margin-bottom: 30px; }
+.room-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.room-section__head h3 { font-size: 17px; overflow-wrap: anywhere; min-width: 0; }
+.room-section__sub { font-size: 13px; color: var(--text-3); flex-shrink: 0; }
+.room-section__empty {
+  padding: 13px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.check-row input, .pick input { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; margin: 0; }
+
+/* Scelta dei tavoli da spostare: caselle compatte, senza QR. */
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pick:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
+
+.move-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+  box-shadow: var(--shadow-md);
+}
+.move-bar__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.move-bar__row > span { flex: 1 1 130px; }
+.move-bar__target { flex: 1 1 170px; width: auto; }
+@media (max-width: 560px) {
+  .move-bar__row > span, .move-bar__target { flex-basis: 100%; }
+  .move-bar__row .btn { flex: 1; }
+}

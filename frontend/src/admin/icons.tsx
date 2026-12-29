@@ -14,6 +14,7 @@ const PATHS = {
   ),
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
+  move: <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />,
   tag: (
     <g>
       <path d="M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9z" />

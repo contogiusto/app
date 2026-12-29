@@ -1,4 +1,4 @@
-/* Sala: a sinistra i tavoli, a destra il tavolo scelto. Su schermi stretti si vede una cosa per volta. */
+/* A sinistra i tavoli, a destra il tavolo scelto. Su schermi stretti si vede una cosa per volta. */
 .waiter {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
@@ -38,6 +38,52 @@
 .waiter button:focus-visible {
   outline: 3px solid var(--accent-tint);
   outline-offset: 1px;
+}
+
+/* Tavoli divisi per sala: il filtro resta in vista mentre l'elenco scorre. */
+.waiter__rooms { display: grid; gap: 14px; }
+.waiter__room { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.waiter__room-name { font-size: 13px; color: var(--text-2); padding: 4px 12px 0; overflow-wrap: anywhere; }
+
+.room-filter {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 8px;
+  background: var(--surface);
+}
+.room-filter__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 13px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .16s var(--ease), color .16s var(--ease);
+}
+.room-filter__item:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.room-filter__item:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.room-filter__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-filter__cash {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--warn-tint);
+  color: var(--warn-deep);
+  font-size: 12px;
 }
 
 .waiter__back { display: none; }
@@ -102,6 +148,11 @@
   .waiter--detail .waiter__rail,
   .waiter:not(.waiter--detail) .waiter__detail { display: none; }
   .waiter__back { display: inline-flex; }
+  /* Su telefono una riga sola che scorre; «Tutte», col totale dei contanti, resta ferma. */
+  .room-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .room-filter::-webkit-scrollbar { display: none; }
+  .room-filter__item { flex-shrink: 0; max-width: 60vw; }
+  .room-filter__item--all { position: sticky; left: 0; z-index: 1; }
 }
 
 @media (max-width: 560px) {
