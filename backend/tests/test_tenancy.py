@@ -309,7 +309,7 @@ def test_menu_pubblico_per_slug_solo_disponibili(client, db, due):
 def test_ristorante_pubblico_per_slug(client, db, due):
     r = client.get("/api/public/restaurants/da-lia")
     assert r.status_code == 200
-    assert r.json() == {"slug": "da-lia", "name": "Da Lia"}
+    assert r.json() == {"slug": "da-lia", "name": "Da Lia", "reservations_enabled": False}
     assert client.get("/api/public/restaurants/non-esiste").status_code == 404
     due[1]["r"].active = False
     db.flush()
@@ -514,3 +514,88 @@ def test_statistiche_solo_del_proprio_ristorante(client, db, due, utenti):
     assert "Pizza da-gino" in testo
     assert "Pizza da-lia" not in testo
     assert "99,00" not in testo
+
+
+# ---------- prenotazioni ----------
+
+
+@pytest.fixture
+def prenotazioni(db, due):
+    from datetime import UTC, datetime, time, timedelta
+
+    from app.models import Reservation, ReservationSettings, ReservationWindow
+
+    create = []
+    for n, locale in enumerate(due):
+        r = locale["r"]
+        r.reservations_enabled = True
+        p = Reservation(
+            restaurant_id=r.id,
+            people=2 + n,
+            starts_at=datetime.now(UTC) + timedelta(days=2),
+            name=f"Cliente {r.slug}",
+            email="c@example.com",
+            phone="333 1234567",
+            token=f"token-{r.slug}",
+        )
+        db.add_all(
+            [
+                p,
+                ReservationSettings(restaurant_id=r.id, max_people=10 + n),
+                ReservationWindow(
+                    restaurant_id=r.id, weekday=n, first_time=time(19), last_time=time(21)
+                ),
+            ]
+        )
+        create.append(p)
+    db.flush()
+    return create
+
+
+def test_prenotazioni_solo_del_proprio_ristorante(client, prenotazioni, utenti):
+    h = utenti["waiter"]
+    assert [p["name"] for p in client.get("/api/reservations", headers=h).json()] == [
+        "Cliente da-gino"
+    ]
+    assert client.get("/api/reservations/summary", headers=h).json()["pending"] == 1
+    regole = client.get("/api/reservations/settings", headers=h).json()
+    assert regole["max_people"] == 10 and [w["weekday"] for w in regole["windows"]] == [0]
+
+
+@pytest.mark.parametrize("azione", ["confirm", "reject", "revoke"])
+def test_prenotazione_altrui_404(client, db, prenotazioni, utenti, azione):
+    _, altrui = prenotazioni
+    r = client.post(f"/api/reservations/{altrui.id}/{azione}", json={}, headers=utenti["admin"])
+    assert r.status_code == 404
+    db.refresh(altrui)
+    assert altrui.status == "PENDING"
+
+
+def test_passate_solo_del_proprio_ristorante(client, db, prenotazioni, utenti):
+    from datetime import UTC, datetime, timedelta
+
+    for p in prenotazioni:
+        p.starts_at = datetime.now(UTC) - timedelta(days=3)
+    db.flush()
+    r = client.get("/api/reservations?scope=past", headers=utenti["admin"])
+    assert [p["name"] for p in r.json()] == ["Cliente da-gino"]
+
+
+def test_regole_salvate_solo_nel_proprio_ristorante(client, db, due, prenotazioni, utenti):
+    from app.reservations import leggi_regole
+
+    prima = leggi_regole(db, due[1]["r"].id)
+    corpo = {"max_people": 5, "min_notice_hours": 1, "max_advance_days": 7, "windows": []}
+    r = client.put("/api/reservations/settings", json=corpo, headers=utenti["admin"])
+    assert r.status_code == 200
+    db.expire_all()
+    assert leggi_regole(db, due[1]["r"].id) == prima
+
+
+def test_modulo_spento_da_me_acceso_altrove(client, db, due, prenotazioni, utenti):
+    """`visible` guarda solo le prenotazioni aperte del proprio locale."""
+    due[0]["r"].reservations_enabled = False
+    prenotazioni[0].status = "REJECTED"
+    db.flush()
+    r = client.get("/api/reservations/summary", headers=utenti["waiter"]).json()
+    assert r == {"enabled": False, "visible": False, "pending": 0}

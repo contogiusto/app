@@ -386,3 +386,126 @@ def test_extra_tolto_mentre_qualcuno_lo_paga(dati_committati):
         else:
             assert rimozione.status_code == 409
             assert esiste and len(pagati) == 1 and _quantita_pagata(db, extra_id) == 1
+
+
+@pytest.mark.parametrize("contro", ["cancel", "reject"])
+def test_prenotazione_due_azioni_insieme_ne_vale_una(dati_committati, contro):
+    """Conferma del locale contro annullo del cliente (o rifiuto di un collega): una sola passa e
+    lo stato finale è il suo. Senza il FOR UPDATE passano entrambe."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import Reservation
+
+    _, sessione_id, _ = dati_committati(coperti=2, quantita=1)
+    header = _header_staff(sessione_id)
+    with SessionLocal() as db:
+        ristorante_id = db.get(TableSession, sessione_id).table.restaurant_id
+        db.add_all(
+            Reservation(
+                restaurant_id=ristorante_id,
+                people=2,
+                starts_at=datetime.now(UTC) + timedelta(days=1),
+                token=f"gara-{n}",
+            )
+            for n in range(12)
+        )
+        db.commit()
+        ids = {r.token: r.id for r in db.query(Reservation)}
+
+    def _colpo(i):
+        token = f"gara-{i // 2}"
+        with TestClient(app) as client:
+            if i % 2 == 0:
+                r = client.post(f"/api/reservations/{ids[token]}/confirm", headers=header)
+            elif contro == "reject":
+                r = client.post(f"/api/reservations/{ids[token]}/reject", json={}, headers=header)
+            else:
+                r = client.post(
+                    "/api/public/reservation/cancel", headers={"X-Reservation-Token": token}
+                )
+            return token, r.status_code, r.json()
+
+    esiti = _in_parallelo(24, _colpo)
+
+    with SessionLocal() as db:
+        for token, id_ in ids.items():
+            suoi = [(codice, corpo) for t, codice, corpo in esiti if t == token]
+            if contro == "reject":
+                assert sorted(c for c, _ in suoi) == [200, 409]
+                vincente = next(corpo for c, corpo in suoi if c == 200)
+                assert db.get(Reservation, id_).status == vincente["status"]
+            else:
+                # Annullare una appena confermata è lecito; confermare una annullata no.
+                assert db.get(Reservation, id_).status == "CANCELLED"
+                assert sorted(c for c, _ in suoi) in ([200, 200], [200, 409])
+
+
+def test_prenotazione_inviata_mentre_si_elimina_l_account(dati_committati, monkeypatch):
+    """La prenotazione è scritta ma non ancora salvata quando parte l'eliminazione: questa deve
+    aspettarla e cancellarne i dati. Senza il blocco sul cliente nome e contatti resterebbero."""
+    from datetime import UTC, datetime, time, timedelta
+    from threading import Event
+
+    from app.models import Customer, Reservation, ReservationWindow
+    from app.routers import reservations_public
+    from app.security import create_customer_token, hash_password
+
+    dati_committati(coperti=2, quantita=1)
+    with SessionLocal() as db:
+        r = db.query(Restaurant).one()
+        r.slug, r.reservations_enabled = "gara", True
+        db.add_all(
+            ReservationWindow(
+                restaurant_id=r.id, weekday=g, first_time=time(20), last_time=time(20)
+            )
+            for g in range(7)
+        )
+        cliente = Customer(
+            email="gara@example.com",
+            password_hash=hash_password("password-gara"),
+            first_name="Anna",
+            last_name="Gara",
+        )
+        db.add(cliente)
+        db.commit()
+        header = {"Authorization": f"Bearer {create_customer_token(cliente)}"}
+
+    scritta, pausa = Event(), Event()
+    vero = reservations_public.ratelimit.colpisci
+
+    def _lento(chiave, *resto):
+        if chiave.startswith("reservation-ip"):
+            scritta.set()
+            pausa.wait(1)  # l'eliminazione parte adesso, prima del commit
+        return vero(chiave, *resto)
+
+    monkeypatch.setattr(reservations_public.ratelimit, "colpisci", _lento)
+    corpo = {
+        "people": 2,
+        "date": (datetime.now(UTC) + timedelta(days=3)).date().isoformat(),
+        "time": "20:00",
+        "name": "Anna Gara",
+        "email": "gara@example.com",
+        "phone": "333 1234567",
+    }
+
+    def _colpo(i):
+        with TestClient(app) as client:
+            if i == 0:
+                return client.post(
+                    "/api/public/restaurants/gara/reservations", json=corpo, headers=header
+                )
+            assert scritta.wait(10)
+            return client.request(
+                "DELETE",
+                "/api/customer/me",
+                json={"password": "password-gara"},
+                headers=header,
+            )
+
+    creata, eliminato = _in_parallelo(2, _colpo)
+    assert (creata.status_code, eliminato.status_code) == (201, 204)
+    with SessionLocal() as db:
+        r = db.query(Reservation).one()
+        assert (r.status, r.customer_id) == ("CANCELLED", None)
+        assert (r.name, r.email, r.phone, r.token) == (None, None, None, None)

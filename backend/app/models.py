@@ -2,7 +2,7 @@
 
 import enum
 import secrets
-from datetime import datetime
+from datetime import datetime, time
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    Time,
     UniqueConstraint,
     false,
     func,
@@ -57,6 +58,17 @@ class PaymentStatus(enum.StrEnum):
     PENDING = "PENDING"
     COMPLETED = "COMPLETED"
     CASH = "CASH"  # dichiarato alla cassa, in attesa di conferma del cameriere
+
+
+class ReservationStatus(enum.StrEnum):
+    """Stati salvati di una prenotazione. «Scaduta» non c'è: è una PENDING con l'orario passato
+    (vedi app/reservations.py)."""
+
+    PENDING = "PENDING"
+    CONFIRMED = "CONFIRMED"
+    REJECTED = "REJECTED"  # il locale non ha accettato la richiesta
+    CANCELLED = "CANCELLED"  # annullata dal cliente
+    REVOKED = "REVOKED"  # il locale disdice una prenotazione già confermata
 
 
 def _enum(cls: type[enum.Enum], name: str) -> Enum:
@@ -124,6 +136,8 @@ class Restaurant(Base):
     # uno senza, si deriva dal nome con un suffisso casuale (mai vuoto).
     slug: Mapped[str] = mapped_column(String(40), unique=True, default=_slug_iniziale)
     active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # Modulo prenotazioni (intent 0011): lo accende l'admin centrale, locale per locale.
+    reservations_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -296,3 +310,79 @@ class PasswordResetToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReservationSettings(Base):
+    """Limiti delle prenotazioni di un ristorante. Senza riga valgono i valori predefiniti."""
+
+    __tablename__ = "reservation_settings"
+    __table_args__ = (
+        CheckConstraint("max_people BETWEEN 1 AND 100", name="reservation_settings_max_people"),
+        CheckConstraint("min_notice_hours BETWEEN 0 AND 168", name="reservation_settings_notice"),
+        CheckConstraint("max_advance_days BETWEEN 1 AND 180", name="reservation_settings_advance"),
+    )
+
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), primary_key=True)
+    max_people: Mapped[int] = mapped_column(default=20, server_default="20")
+    min_notice_hours: Mapped[int] = mapped_column(default=2, server_default="2")
+    max_advance_days: Mapped[int] = mapped_column(default=60, server_default="60")
+
+
+class ReservationWindow(Base):
+    """Fascia prenotabile di un giorno della settimana, in ora italiana: ogni 15 minuti da
+    `first_time` a `last_time` compresi."""
+
+    __tablename__ = "reservation_window"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="reservation_window_weekday"),
+        CheckConstraint("first_time <= last_time", name="reservation_window_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), index=True)
+    weekday: Mapped[int]  # 0 = lunedì, come date.weekday()
+    first_time: Mapped[time] = mapped_column(Time)
+    last_time: Mapped[time] = mapped_column(Time)
+
+
+class Reservation(Base):
+    """Prenotazione. I dati personali sono nulli dopo l'anonimizzazione (ADR 0007)."""
+
+    __tablename__ = "reservation"
+    __table_args__ = (
+        CheckConstraint("people > 0", name="reservation_people_positive"),
+        Index("ix_reservation_restaurant_starts", "restaurant_id", "starts_at"),
+        Index(
+            "ix_reservation_da_anonimizzare",
+            "starts_at",
+            postgresql_where=text("anonymized_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"))
+    customer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("customer.id", ondelete="SET NULL"), index=True
+    )
+    people: Mapped[int]
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    name: Mapped[str | None] = mapped_column(String(120))
+    email: Mapped[str | None] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(30))
+    # Può contenere dati sulla salute (allergie): solo con consenso, mai in email o log.
+    note: Mapped[str | None] = mapped_column(String(500))
+    note_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[ReservationStatus] = mapped_column(
+        _enum(ReservationStatus, "reservation_status"),
+        default=ReservationStatus.PENDING,
+        server_default=ReservationStatus.PENDING.value,
+    )
+    reason: Mapped[str | None] = mapped_column(String(300))
+    # Link personale. In chiaro perché va ripetuto nelle email successive (ADR 0007).
+    token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    restaurant: Mapped[Restaurant] = relationship()

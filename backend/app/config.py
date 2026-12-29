@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     rate_limit_reset_window: int = 3600
     # Link con token errato (conferma) per IP.
     rate_limit_reset_fail_max: int = 10
+    # Prenotazioni inviate (solo quelle valide), per IP e per email.
+    rate_limit_reservation_ip_max: int = 10
+    rate_limit_reservation_email_max: int = 5
+    rate_limit_reservation_window: int = 3600
 
     @field_validator("database_url")
     @classmethod

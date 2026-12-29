@@ -9,6 +9,8 @@ import { RequireCustomer } from './account/RequireCustomer'
 import AdminApp from './admin/AdminApp'
 import { CustomerApp } from './customer/CustomerApp'
 import PlatformApp from './platform/PlatformApp'
+import { BookingPage } from './reservations/BookingPage'
+import { ReservationPage } from './reservations/ReservationPage'
 import RestaurantHome from './restaurant/RestaurantHome'
 import { AuthProvider } from './staff/AuthProvider'
 import LoginScreen from './staff/LoginScreen'
@@ -67,6 +69,9 @@ function AppRoutes() {
       />
       {/* Un ristorante ha il suo indirizzo: pagina pubblica, accesso staff, tavolo (dal QR). */}
       <Route path="/ristorante/:slug" element={<RestaurantHome />} />
+      <Route path="/ristorante/:slug/prenota" element={<BookingPage />} />
+      {/* Link personale di una prenotazione: il token sta nel frammento (#token=…). */}
+      <Route path="/prenotazione" element={<ReservationPage />} />
       <Route path="/ristorante/:slug/accesso" element={<LoginScreen />} />
       <Route path="/ristorante/:slug/tavolo/:tableId" element={<CustomerApp />} />
       <Route

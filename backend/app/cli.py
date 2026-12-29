@@ -5,6 +5,7 @@
     uv run python -m app.cli promote-superadmin <username> [--restaurant <slug>]
     uv run python -m app.cli list-users
     uv run python -m app.cli reset-password <username> [--restaurant <slug>]
+    uv run python -m app.cli anonymize-reservations
 
 ADMIN e WAITER appartengono a un ristorante (`--restaurant`); il SUPERADMIN (admin centrale) no.
 Lo stesso username può esistere in ristoranti diversi: `--restaurant` dice quale.
@@ -22,6 +23,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import reservations
 from app.db import SessionLocal
 from app.models import AppUser, Restaurant, UserRole
 from app.security import hash_password
@@ -205,7 +207,17 @@ def main(argv: list[str] | None = None) -> int:
     reset = sub.add_parser("reset-password", help="imposta una nuova password a un utente")
     reset.add_argument("username")
     reset.add_argument("--restaurant", help="slug del ristorante dell'utente")
+    sub.add_parser(
+        "anonymize-reservations", help="cancella i dati personali delle prenotazioni vecchie"
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "anonymize-reservations":
+        with SessionLocal() as db:
+            quante = reservations.anonimizza_scadute(db, reservations.adesso())
+            db.commit()
+        print(f"Prenotazioni anonimizzate: {quante}")  # solo il numero: il log è pubblico
+        return 0
 
     if args.command == "list-users":
         with SessionLocal() as db:

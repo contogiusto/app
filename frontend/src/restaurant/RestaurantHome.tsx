@@ -45,7 +45,14 @@ export default function RestaurantHome() {
           Per pagare al tavolo inquadra il QR che trovi sul tavolo: puoi farlo anche senza account.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Link to="/customer/scan" className="btn btn--lg btn--block" style={{ textDecoration: 'none' }}>
+          {restaurant.data.reservations_enabled && (
+            <Link to={`/ristorante/${slug}/prenota`} className="btn btn--lg btn--block" style={{ textDecoration: 'none' }}>
+              <Icon name="calendar" size={18} /> Prenota un tavolo
+            </Link>
+          )}
+          <Link
+            to="/customer/scan"
+            className={`btn btn--lg btn--block${restaurant.data.reservations_enabled ? ' btn--ghost' : ''}`} style={{ textDecoration: 'none' }}>
             <Icon name="qr" size={18} /> Inquadra il QR del tavolo
           </Link>
           <Link to="/" className="btn btn--ghost btn--block" style={{ textDecoration: 'none' }}>

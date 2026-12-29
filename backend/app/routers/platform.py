@@ -30,6 +30,7 @@ def _out(db: DbSession, r: Restaurant) -> RestaurantOut:
         name=r.name,
         slug=r.slug,
         active=r.active,
+        reservations_enabled=r.reservations_enabled,
         created_at=r.created_at,
         users=utenti,
     )
@@ -78,6 +79,8 @@ def modifica_ristorante(
         r.slug = data.slug
     if data.active is not None:
         r.active = data.active
+    if data.reservations_enabled is not None:
+        r.reservations_enabled = data.reservations_enabled
     try:
         db.commit()
     except IntegrityError:

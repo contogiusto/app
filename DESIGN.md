@@ -31,6 +31,8 @@ Raggi: 8, 12 (`--r-md`, bottoni e campi), 18 (card), 26, pillola per i chip. Bor
 - **Bottone** `.btn` (+ `--lg`, `--ghost`, `--dark`, `--ok` = successo, `--danger`, `--block`): minimo 44 px, `:active` scale .97, hover solo con puntatore preciso.
 - **Campo** `.field`: 16 px (niente zoom su iOS), bordo 1 px, focus con anello `--accent-tint`; **etichetta** `.field-label`.
 - **Card** `.card`, **chip** `.chip` (`--accent`, `--ok`, `--warn`, `--text`), **bottone icona** `.iconbtn` (40 px).
+- **Stati delle prenotazioni** (`reservations/StatusChip.tsx`): in attesa `.chip--warn`, confermata `.chip--ok`, rifiutata o disdetta `--danger-tint`/`--danger-deep`, annullata e scaduta `.chip` neutro. Gli orari sono radio a forma di bottone (`.res-time`), pieni d'accento se scelti.
+- `.sr-only`: testo solo per i lettori di schermo.
 - Primitive e layout condivisi in `frontend/src/ui/`; modali in `admin/Modal.tsx` e `waiter/parts.tsx`.
 - **Card in evidenza** `.card--hero`: accento pieno con bagliore, testo bianco, bottone bianco; **una sola per schermata**, per la cifra che conta (la quota da pagare).
 - **Elementi premibili** `.pressable`: bordo accento e sollevamento in hover (solo puntatore preciso), `scale(.985)` in pressione.

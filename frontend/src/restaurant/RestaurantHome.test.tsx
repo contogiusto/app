@@ -22,7 +22,7 @@ beforeEach(() => vi.restoreAllMocks())
 
 describe('pagina del ristorante', () => {
   it('mostra il nome e i collegamenti', async () => {
-    vi.spyOn(api, 'restaurant').mockResolvedValue({ slug: 'da-gino', name: 'Da Gino' })
+    vi.spyOn(api, 'restaurant').mockResolvedValue({ slug: 'da-gino', name: 'Da Gino', reservations_enabled: false })
     renderAt('/ristorante/da-gino')
     expect(await screen.findByRole('heading', { name: 'Da Gino' })).toBeInTheDocument()
     expect(api.restaurant).toHaveBeenCalledWith('da-gino')
@@ -30,6 +30,16 @@ describe('pagina del ristorante', () => {
     expect(screen.getByRole('link', { name: 'Accesso staff' })).toHaveAttribute(
       'href',
       '/ristorante/da-gino/accesso',
+    )
+    expect(screen.queryByRole('link', { name: /Prenota/ })).toBeNull()
+  })
+
+  it('propone di prenotare solo se il modulo è acceso', async () => {
+    vi.spyOn(api, 'restaurant').mockResolvedValue({ slug: 'da-gino', name: 'Da Gino', reservations_enabled: true })
+    renderAt('/ristorante/da-gino')
+    expect(await screen.findByRole('link', { name: /Prenota un tavolo/ })).toHaveAttribute(
+      'href',
+      '/ristorante/da-gino/prenota',
     )
   })
 

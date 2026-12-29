@@ -42,6 +42,13 @@ export type StaffUser = Schemas['StaffUserOut']
 export type StaffUserIn = Schemas['StaffUserIn']
 export type StaffUserPatch = Schemas['StaffUserPatch']
 export type Stats = Schemas['StatsOut']
+export type Reservation = Schemas['ReservationOut']
+export type ReservationCreated = Schemas['ReservationCreatedOut']
+export type ReservationIn = Schemas['ReservationIn']
+export type ReservationDays = Schemas['ReservationDaysOut']
+export type StaffReservation = Schemas['StaffReservationOut']
+export type ReservationSummary = Schemas['ReservationSummaryOut']
+export type ReservationSettings = Schemas['ReservationSettingsSchema']
 
 /** Errore restituito dall'API (o di rete, con status 0). `message` è già pronto per l'utente. */
 export class ApiError extends Error {
@@ -170,6 +177,8 @@ const customerHeader = (): Record<string, string> => {
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` })
 // Il token del QR viaggia in un header, non nell'URL, per restare fuori dai log di accesso.
 const tableToken = (token: string) => ({ 'X-Table-Token': token })
+// Stessa regola per il link personale di una prenotazione.
+const reservationToken = (token: string) => ({ 'X-Reservation-Token': token })
 
 export const api = {
   /** `restaurant` è lo slug del ristorante dello staff; senza, accede l'admin centrale. */
@@ -207,6 +216,24 @@ export const api = {
       /** L'SVG del QR richiede l'header Authorization: un <img src> non lo manda, quindi si
        * scarica come file; per mostrarlo vedi `useQrUrl`. */
       qr: (tableId: number) => authed<Blob>(`/api/tables/${tableId}/qr.svg`, { as: 'blob' }),
+    },
+
+    /** Prenotazioni del proprio ristorante (ADMIN e WAITER; `saveSettings` solo ADMIN). */
+    reservations: {
+      summary: () => authed<ReservationSummary>('/api/reservations/summary'),
+      list: (scope: 'upcoming' | 'past') =>
+        authed<StaffReservation[]>(`/api/reservations?scope=${scope}`),
+      confirm: (id: number) =>
+        authed<StaffReservation>(`/api/reservations/${id}/confirm`, { method: 'POST' }),
+      /** Rifiuta una richiesta in attesa. */
+      reject: (id: number, reason: string) =>
+        authed<StaffReservation>(`/api/reservations/${id}/reject`, { method: 'POST', body: { reason } }),
+      /** Disdice una prenotazione già confermata. */
+      revoke: (id: number, reason: string) =>
+        authed<StaffReservation>(`/api/reservations/${id}/revoke`, { method: 'POST', body: { reason } }),
+      settings: () => authed<ReservationSettings>('/api/reservations/settings'),
+      saveSettings: (data: ReservationSettings) =>
+        authed<ReservationSettings>('/api/reservations/settings', { method: 'PUT', body: data }),
     },
 
     /** Statistiche del ristorante (solo ADMIN): `from`/`to` sono date AAAA-MM-GG incluse. */
@@ -329,6 +356,34 @@ export const api = {
   },
 
   /** Account del cliente: serve per lo storico dei pagamenti e per non riscrivere i propri dati. */
+  /** Prenotazioni del cliente, anche ospite: `token` è quello del link personale. */
+  reservations: {
+    days: (slug: string) =>
+      request<ReservationDays>(`/api/public/restaurants/${encodeURIComponent(slug)}/reservations/days`),
+    times: (slug: string, date: string) =>
+      request<{ times: string[] }>(
+        `/api/public/restaurants/${encodeURIComponent(slug)}/reservations/times?${new URLSearchParams({ date })}`,
+      ),
+    create: (slug: string, data: ReservationIn) =>
+      request<ReservationCreated>(`/api/public/restaurants/${encodeURIComponent(slug)}/reservations`, {
+        method: 'POST',
+        body: data,
+        headers: customerHeader(),
+      }),
+    get: (token: string) =>
+      request<Reservation>('/api/public/reservation', { headers: reservationToken(token) }),
+    cancel: (token: string) =>
+      request<Reservation>('/api/public/reservation/cancel', {
+        method: 'POST',
+        headers: reservationToken(token),
+      }),
+    removeNote: (token: string) =>
+      request<Reservation>('/api/public/reservation/note', {
+        method: 'DELETE',
+        headers: reservationToken(token),
+      }),
+  },
+
   customer: {
     register: (data: CustomerRegister) =>
       request<CustomerAuth>('/api/customer/auth/register', { method: 'POST', body: data }),
@@ -352,6 +407,12 @@ export const api = {
       ),
     /** I ristoranti dove il cliente ha pagato, dall'ultimo visitato. */
     restaurants: () => authedCustomer<VisitedRestaurant[]>('/api/customer/restaurants'),
+    /** Le prenotazioni fatte con l'account, in tutti i ristoranti. */
+    reservations: () => authedCustomer<Reservation[]>('/api/customer/reservations'),
+    cancelReservation: (id: number) =>
+      authedCustomer<Reservation>(`/api/customer/reservations/${id}/cancel`, { method: 'POST' }),
+    removeReservationNote: (id: number) =>
+      authedCustomer<Reservation>(`/api/customer/reservations/${id}/note`, { method: 'DELETE' }),
     /** Cambio della propria password (chiede quella attuale); dà un token nuovo. */
     changePassword: (currentPassword: string, newPassword: string) =>
       authedCustomer<CustomerAuth>('/api/customer/me/password', {

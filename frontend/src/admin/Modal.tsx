@@ -9,7 +9,7 @@ type Props = {
   role?: 'dialog' | 'alertdialog'
 }
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled])'
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
 
 /**
  * Finestra modale accessibile: titolo collegato, Esc chiude, il Tab resta dentro la finestra e il
@@ -28,7 +28,7 @@ export function Modal({ title, onClose, children, role = 'dialog' }: Props) {
     const opener = document.activeElement as HTMLElement | null
     const node = ref.current
     // Il primo campo (o, nelle conferme, il primo pulsante) prende il focus all'apertura.
-    node?.querySelector<HTMLElement>('input, select, button')?.focus()
+    node?.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()

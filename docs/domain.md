@@ -3,20 +3,23 @@
 Il dominio dell'app com'è oggi. Se cambia una regola, si aggiorna prima questo file (vedi [sdlc.md](sdlc.md)).
 
 ## Ruoli
-- **Admin centrale** (`SUPERADMIN`): gestisce i ristoranti e gli utenti admin di ciascuno; non vede menu, tavoli né conti dei locali (interfaccia: fase 3b, oggi solo CLI).
-- **Ristoratore** (`/admin`, `ADMIN` di un ristorante): CRUD menu (nome, prezzo, categoria, disponibilità); gestione tavoli e QR; gestisce gli utenti del proprio locale (altri admin e camerieri, con password provvisoria da cambiare al primo accesso); vede le **statistiche** del locale (incassi, tavoli, piatti, modi di pagamento, clienti solo in forma aggregata).
-- **Cameriere** (`/waiter`): apre la sessione di un tavolo indicando i **coperti**, aggiunge ordini, conferma pagamenti in contanti, può chiudere forzatamente la sessione.
-- **Cliente** (`/table/:tableId?token=...`): accede dal QR (anche senza account), vede ordini in tempo reale, paga la propria quota. Può avere un account (`/customer/*`) per lo storico dei pagamenti.
+- **Admin centrale** (`SUPERADMIN`): gestisce i ristoranti e gli utenti admin di ciascuno; accende o spegne il **modulo prenotazioni** di ogni locale; non vede menu, tavoli, conti né prenotazioni (interfaccia: fase 3b, oggi solo CLI).
+- **Ristoratore** (`/admin`, `ADMIN` di un ristorante): CRUD menu (nome, prezzo, categoria, disponibilità); gestione tavoli e QR; gestisce gli utenti del proprio locale (altri admin e camerieri, con password provvisoria da cambiare al primo accesso); vede le **statistiche** del locale (incassi, tavoli, piatti, modi di pagamento, clienti solo in forma aggregata); se il locale ha il modulo prenotazioni, ne decide orari e limiti e risponde alle richieste.
+- **Cameriere** (`/waiter`): apre la sessione di un tavolo indicando i **coperti**, aggiunge ordini, conferma pagamenti in contanti, può chiudere forzatamente la sessione; risponde alle prenotazioni come il ristoratore, ma non ne cambia le regole.
+- **Cliente** (`/table/:tableId?token=...`): accede dal QR (anche senza account), vede ordini in tempo reale, paga la propria quota. Può avere un account (`/customer/*`) per lo storico dei pagamenti. Può chiedere un tavolo (`/ristorante/:slug/prenota`), anche senza account.
 
 ## Entità
 ```
-Restaurant (slug, active) └── AppUser (SUPERADMIN: nessun ristorante)
+Restaurant (slug, active, reservationsEnabled) └── AppUser (SUPERADMIN: nessun ristorante)
 Restaurant └── MenuItem (name, category, price, available)
 Table (restaurantId, number, qrCodeToken)
 TableSession (tableId, openedAt, closedAt, status, coperti, parts?, paymentMode[deprecato], version)   # tabella `table_session`
   └── OrderItem (sessionId, menuItemId, quantity, unitPrice, addedBy)   # unitPrice = prezzo congelato all'ordine
 Payment (sessionId, amount, mode, paymentMethod, status, people, customerNickname, customerId?, recordedBy?)
   └── PaymentItem (paymentId, orderItemId, quantity)   # modalità OWN (anche dalla cassa a voci)
+Restaurant └── ReservationSettings (maxPeople, minNoticeHours, maxAdvanceDays)
+Restaurant └── ReservationWindow (weekday, firstTime, lastTime)   # orari prenotabili, ogni 15 minuti
+Restaurant └── Reservation (customerId?, people, startsAt, status, name, email, phone, note?, reason?, token)
 ```
 
 ## Regole chiave
@@ -32,3 +35,5 @@ Payment (sessionId, amount, mode, paymentMethod, status, people, customerNicknam
 - Auth: JWT stateless. Pubblici: lettura menu, QR, vista pubblica sessione, scelta modalità, creazione pagamenti. Cameriere/ristoratore: sessioni, ordini, conferma cassa. Solo ristoratore: CRUD menu, tavoli, rigenerazione QR.
 - Account dei clienti: registrazione/login con email e password, storico pagamenti, eliminazione (il pagamento resta, anonimizzato). Nessuna verifica dell'email alla registrazione (scelta di prodotto); recupero password con link via email (1 ora, uso singolo). Il cliente vede i ristoranti dove ha pagato. Dettagli in [CLAUDE.md](../CLAUDE.md).
 - **Statistiche** (intent 0010, [ADR 0006](adr/0006-statistiche-clienti-aggregate.md)): il giorno è quello in ora italiana; *incassato* = pagamenti `COMPLETED` (i contanti `CASH` da confermare a parte); tavoli serviti = sessioni chiuse nel periodo; piatti = valore ordinato ai tavoli serviti, al prezzo dell'ordine, con nome e categoria attuali; *visita* = sessione con almeno un pagamento completato del cliente. I clienti si vedono **solo aggregati**, con soglia di 5 clienti per gruppo.
+- **Prenotazioni** (intent 0011, [ADR 0007](adr/0007-dati-delle-prenotazioni.md)): modulo per ristorante, spento all'inizio. Il cliente chiede un tavolo solo in un orario proposto dal locale (ora italiana, ogni 15 minuti, entro preavviso, anticipo e persone massime); la richiesta nasce `PENDING` e decide sempre il locale: l'app non calcola i posti liberi né assegna tavoli. Passaggi: `PENDING` → `CONFIRMED` o `REJECTED` (locale); `CONFIRMED` → `REVOKED` (disdetta dal locale); `PENDING`/`CONFIRMED` → `CANCELLED` (cliente); tutti solo prima dell'orario prenotato. **Scaduta** (`EXPIRED`) non è salvata: è una `PENDING` con l'orario passato. A modulo spento non arrivano richieste nuove, ma quelle future restano gestibili da entrambi.
+- **Dati delle prenotazioni**: l'ospite rientra solo dal link personale; una prenotazione da ospite non si lega mai a un account con la stessa email. La nota (allergie) richiede il consenso esplicito, si può togliere sempre e non compare in email né log. Dopo 30 giorni dalla data restano solo dati anonimi; eliminare l'account annulla quelle future e cancella subito i dati.

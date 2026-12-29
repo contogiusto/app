@@ -14,6 +14,8 @@ from app.routers import (
     payments,
     platform,
     public,
+    reservations,
+    reservations_public,
     sessions,
     staff_users,
     stats,
@@ -35,6 +37,10 @@ app.include_router(staff_users.router)
 app.include_router(stats.router)
 app.include_router(public.router)
 app.include_router(public.restaurants_router)
+app.include_router(reservations.router)
+app.include_router(reservations_public.restaurant_router)
+app.include_router(reservations_public.link_router)
+app.include_router(reservations_public.customer_router)
 register_error_handlers(app)
 
 

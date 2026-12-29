@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import { api, type Restaurant } from '../api/client'
+import { api, type Restaurant, type RestaurantPatch } from '../api/client'
 import { Modal } from '../admin/Modal'
 import { ErrorNote, SectionHeader, Toggle } from '../admin/parts'
 import { UsersPanel, type UsersApi } from '../admin/UsersPanel'
@@ -185,7 +185,7 @@ function RestaurantSettings({ restaurant }: { restaurant: Restaurant }) {
   const [name, setName] = useState(restaurant.name)
   const [slug, setSlug] = useState(restaurant.slug)
   const update = useMutation({
-    mutationFn: (data: { name?: string; slug?: string; active?: boolean }) =>
+    mutationFn: (data: RestaurantPatch) =>
       api.staff.platform.updateRestaurant(restaurant.id, data),
     onSuccess: () => client.invalidateQueries({ queryKey: RESTAURANTS }),
   })
@@ -250,6 +250,25 @@ function RestaurantSettings({ restaurant }: { restaurant: Restaurant }) {
           </button>
         </div>
       </form>
+      <div
+        className="card"
+        style={{ padding: 18, marginTop: 14, display: 'flex', alignItems: 'center', gap: 16 }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 600 }}>Prenotazioni</h3>
+          <p style={{ color: 'var(--text-2)', fontSize: 14, lineHeight: 1.45, marginTop: 4 }}>
+            {restaurant.reservations_enabled
+              ? 'I clienti possono chiedere un tavolo negli orari scelti dal ristoratore. Se spegni il modulo non arrivano nuove richieste; quelle future restano gestibili.'
+              : 'Modulo spento: i clienti non possono chiedere un tavolo dall’app.'}
+          </p>
+        </div>
+        <Toggle
+          on={restaurant.reservations_enabled}
+          label={restaurant.reservations_enabled ? 'Spegni le prenotazioni' : 'Accendi le prenotazioni'}
+          disabled={update.isPending}
+          onChange={(reservations_enabled) => update.mutate({ reservations_enabled })}
+        />
+      </div>
     </section>
   )
 }

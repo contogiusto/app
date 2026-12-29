@@ -1,0 +1,49 @@
+name: Dati delle prenotazioni
+
+# Ogni giorno cancella i dati personali delle prenotazioni passate da più di 30 giorni (ADR 0007).
+# L'app lo fa anche a ogni nuova prenotazione e non mostra mai i dati oltre il termine: questo job
+# copre i locali senza nuove richieste. Usa lo stesso secret di migrate.yml; senza, non fa nulla.
+# Stampa solo quante righe ha toccato: i log di un repo pubblico sono pubblici.
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anonymize-reservations
+  cancel-in-progress: false
+
+jobs:
+  anonymize:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: backend
+      - name: Controllo del secret
+        id: secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::Secret DATABASE_URL_UNPOOLED non impostato: pulizia saltata."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v5
+        if: steps.secret.outputs.present == 'true'
+        with:
+          working-directory: backend
+      - run: uv sync --frozen --no-dev
+        if: steps.secret.outputs.present == 'true'
+      - name: Cancella i dati personali scaduti
+        if: steps.secret.outputs.present == 'true'
+        run: uv run --no-dev python -m app.cli anonymize-reservations
