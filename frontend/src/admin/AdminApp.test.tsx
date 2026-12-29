@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, type MenuCategoryOut, type MenuItemOut, type StaffTable } from '../api/client'
+import { ApiError, type MenuCategoryOut, type MenuItemOut, type Room, type StaffTable } from '../api/client'
 import { AuthContext } from '../staff/auth'
 import AdminApp from './AdminApp'
 
@@ -15,7 +15,15 @@ const mocks = vi.hoisted(() => ({
     remove: vi.fn(),
     categories: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
   },
-  tables: { list: vi.fn(), create: vi.fn(), regenerateQr: vi.fn(), qr: vi.fn() },
+  tables: {
+    list: vi.fn(),
+    create: vi.fn(),
+    createMany: vi.fn(),
+    move: vi.fn(),
+    regenerateQr: vi.fn(),
+    qr: vi.fn(),
+  },
+  rooms: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
 }))
 
 vi.mock('../api/client', async (importOriginal) => {
@@ -46,8 +54,8 @@ const CATEGORIES: MenuCategoryOut[] = [
 ]
 
 const TABLES: StaffTable[] = [
-  { id: 10, number: 1, open_session_id: null },
-  { id: 11, number: 2, open_session_id: 99 },
+  { id: 10, number: 1, room: null, open_session_id: null },
+  { id: 11, number: 2, room: null, open_session_id: 99 },
 ]
 
 function renderAt(path: string) {
@@ -77,6 +85,7 @@ beforeEach(() => {
   mocks.menu.all.mockResolvedValue(MENU)
   mocks.menu.categories.list.mockResolvedValue(CATEGORIES)
   mocks.tables.list.mockResolvedValue(TABLES)
+  mocks.rooms.list.mockResolvedValue([])
   mocks.tables.qr.mockResolvedValue(new Blob(['<svg/>'], { type: 'image/svg+xml' }))
   URL.createObjectURL = vi.fn(() => 'blob:qr')
   URL.revokeObjectURL = vi.fn()
@@ -338,12 +347,12 @@ describe('tavoli e QR', () => {
 
   it('crea un tavolo col numero scelto', async () => {
     const user = userEvent.setup()
-    mocks.tables.create.mockResolvedValue({ id: 12, number: 12, open_session_id: null })
+    mocks.tables.create.mockResolvedValue({ id: 12, number: 12, room: null, open_session_id: null })
     renderAt('/admin/tables')
     await user.click(await screen.findByRole('button', { name: /Nuovo tavolo/ }))
     await user.type(screen.getByLabelText('Numero del tavolo'), '12')
     await user.click(screen.getByRole('button', { name: 'Crea tavolo' }))
-    expect(mocks.tables.create).toHaveBeenCalledWith(12)
+    expect(mocks.tables.create).toHaveBeenCalledWith(12, null)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -411,5 +420,255 @@ describe('tavoli e QR', () => {
     expect(sheet?.querySelector('img')).toHaveAttribute('src', 'blob:qr')
     window.dispatchEvent(new Event('afterprint'))
     await waitFor(() => expect(document.querySelector('.print-sheet')).toBeNull())
+  })
+})
+
+describe('sale', () => {
+  const ROOMS: Room[] = [
+    { id: 7, name: 'Terrazza', position: 0, table_count: 2 },
+    { id: 8, name: 'Interno', position: 1, table_count: 0 },
+  ]
+  const terrace = { id: 7, name: 'Terrazza', position: 0 }
+  const IN_ROOMS: StaffTable[] = [
+    { id: 10, number: 1, room: terrace, open_session_id: null },
+    { id: 11, number: 2, room: terrace, open_session_id: 99 },
+    { id: 12, number: 3, room: null, open_session_id: null },
+  ]
+  const sectionNames = () => screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
+
+  async function openTables() {
+    mocks.rooms.list.mockResolvedValue(ROOMS)
+    mocks.tables.list.mockResolvedValue(IN_ROOMS)
+    const user = userEvent.setup()
+    renderAt('/admin/tables')
+    await screen.findByRole('region', { name: 'Terrazza' })
+    return user
+  }
+
+  it('senza sale l’elenco è unico, senza gruppi né spostamento', async () => {
+    renderAt('/admin/tables')
+    expect(await screen.findByRole('heading', { name: 'Tavolo 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(screen.queryByText('Senza sala')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Sposta tavoli/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Nuovo tavolo/ }))
+    expect(screen.queryByLabelText('Sala')).toBeNull()
+  })
+
+  it('divide i tavoli per sala, con conteggi, sale vuote e «Senza sala» in fondo', async () => {
+    await openTables()
+    expect(sectionNames()).toEqual(['Terrazza', 'Interno', 'Senza sala'])
+    expect(screen.getByRole('region', { name: 'Terrazza' })).toHaveTextContent('2 tavoli · 1 occupati')
+    expect(screen.getByRole('region', { name: 'Interno' })).toHaveTextContent('Nessun tavolo in questa sala')
+  })
+
+  it('crea un intervallo di tavoli nella sala vuota', async () => {
+    mocks.tables.createMany.mockResolvedValue([])
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Aggiungi tavoli in Interno' }))
+    expect(screen.getByLabelText('Sala')).toHaveValue('8')
+    await user.click(screen.getByLabelText('Crea più tavoli insieme'))
+    await user.type(screen.getByLabelText('Dal numero'), '101')
+    await user.type(screen.getByLabelText('Al numero'), '120')
+    await user.click(screen.getByRole('button', { name: 'Crea 20 tavoli' }))
+    expect(mocks.tables.createMany).toHaveBeenCalledWith(101, 120, 8)
+    expect(await screen.findByText('20 tavoli creati')).toBeInTheDocument()
+    expect(mocks.rooms.list).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['20', '10', 'più grande'],
+    ['1', '101', 'al massimo 100'],
+    ['1', '10000', 'da 1 a 9999'],
+  ])('rifiuta l’intervallo %s-%s senza chiamare l’API', async (first, last, message) => {
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Nuovo tavolo/ }))
+    await user.click(screen.getByLabelText('Crea più tavoli insieme'))
+    await user.type(screen.getByLabelText('Dal numero'), first)
+    await user.type(screen.getByLabelText('Al numero'), last)
+    await user.click(screen.getByRole('button', { name: /^Crea / }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(mocks.tables.createMany).not.toHaveBeenCalled()
+  })
+
+  it('i numeri occupati si leggono nella finestra, che resta aperta', async () => {
+    mocks.tables.createMany.mockRejectedValue(new ApiError(409, 'Esistono già i tavoli 3, 5'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Nuovo tavolo/ }))
+    await user.click(screen.getByLabelText('Crea più tavoli insieme'))
+    await user.type(screen.getByLabelText('Dal numero'), '1')
+    await user.type(screen.getByLabelText('Al numero'), '9')
+    await user.click(screen.getByRole('button', { name: 'Crea 9 tavoli' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('3, 5')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('sposta insieme i tavoli scelti', async () => {
+    mocks.tables.move.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    const submit = screen.getByRole('button', { name: 'Sposta' })
+    expect(submit).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Seleziona tutti: Terrazza' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 3' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    expect(screen.getByText('2 tavoli scelti')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Interno')
+    await user.click(submit)
+    expect(mocks.tables.move).toHaveBeenCalledWith([11, 12], 8)
+    expect(await screen.findByText('2 tavoli spostati in «Interno»')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('sposta in «Senza sala» e, se fallisce, mantiene la scelta', async () => {
+    mocks.tables.move.mockRejectedValue(new ApiError(404, 'Sala non trovata'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Senza sala')
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    expect(mocks.tables.move).toHaveBeenCalledWith([10], null)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sala non trovata')
+    expect(screen.getByRole('checkbox', { name: 'Tavolo 1' })).toBeChecked()
+  })
+
+  it('crea, rinomina e ordina le sale', async () => {
+    mocks.rooms.create.mockResolvedValue(ROOMS[0])
+    mocks.rooms.rename.mockResolvedValue(ROOMS[0])
+    mocks.rooms.reorder.mockResolvedValue([ROOMS[1], ROOMS[0]])
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.type(screen.getByLabelText('Nuova sala'), 'Giardino')
+    await user.click(screen.getByRole('button', { name: 'Aggiungi' }))
+    expect(mocks.rooms.create).toHaveBeenCalledWith('Giardino')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rinomina Terrazza' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Rinomina Terrazza' }))
+    await user.type(screen.getByLabelText('Nuovo nome di Terrazza'), ' grande')
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(mocks.rooms.rename).toHaveBeenCalledWith(7, 'Terrazza grande')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sposta giù Terrazza' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Sposta giù Terrazza' }))
+    expect(mocks.rooms.reorder).toHaveBeenCalledWith([8, 7])
+  })
+
+  it('elimina una sala con tavoli solo dopo la conferma, che dice quanti sono', async () => {
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.click(screen.getByRole('button', { name: 'Elimina Terrazza' }))
+    const confirm = screen.getByRole('group', { name: 'Conferma: elimina Terrazza' })
+    expect(confirm).toHaveTextContent('2 tavoli resteranno in «Senza sala»')
+    expect(mocks.rooms.remove).not.toHaveBeenCalled()
+    // Esc annulla solo la conferma, la finestra resta.
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Sale del ristorante' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Elimina Terrazza' }))
+    await user.click(screen.getByRole('button', { name: 'Elimina' }))
+    expect(mocks.rooms.remove).toHaveBeenCalledWith(7)
+    await waitFor(() => expect(mocks.tables.list).toHaveBeenCalledTimes(2))
+  })
+
+  it('una sala vuota si elimina subito', async () => {
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.click(screen.getByRole('button', { name: 'Elimina Interno' }))
+    expect(mocks.rooms.remove).toHaveBeenCalledWith(8)
+  })
+
+  it('se la sala scelta sparisce la tendina torna vuota e non si manda il vecchio id', async () => {
+    mocks.tables.move.mockRejectedValue(new ApiError(404, 'Sala non trovata'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Interno')
+    mocks.rooms.list.mockResolvedValue([ROOMS[0]])
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'Interno' })).toBeNull())
+    expect(screen.getByLabelText('Sposta in')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Sposta' })).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Terrazza')
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    expect(mocks.tables.move).toHaveBeenLastCalledWith([10], 7)
+  })
+
+  it('se fallisce anche l’aggiornamento la scelta dei tavoli non si perde', async () => {
+    mocks.tables.move.mockRejectedValue(new ApiError(500, 'Errore del server (500)'))
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tavolo 1' }))
+    await user.selectOptions(screen.getByLabelText('Sposta in'), 'Interno')
+    mocks.tables.list.mockRejectedValue(new ApiError(503, 'Servizio non disponibile'))
+    mocks.rooms.list.mockRejectedValue(new ApiError(503, 'Servizio non disponibile'))
+    await user.click(screen.getByRole('button', { name: 'Sposta' }))
+    expect(await screen.findByText('Servizio non disponibile')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Tavolo 1' })).toBeChecked()
+  })
+
+  it('se le sale non si caricano i tavoli e i QR si usano lo stesso', async () => {
+    mocks.rooms.list.mockRejectedValue(new ApiError(500, 'Errore del server (500)'))
+    renderAt('/admin/tables')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Errore del server (500)')
+    expect(await screen.findByRole('img', { name: 'QR del tavolo 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sale' })).toBeNull()
+  })
+
+  it('il fuoco non si perde entrando e uscendo dallo spostamento', async () => {
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: /Sposta tavoli/ }))
+    expect(screen.getByText(/Scegli i tavoli e poi la sala/)).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(screen.getByRole('button', { name: /Sposta tavoli/ })).toHaveFocus()
+  })
+
+  it('nella finestra il fuoco torna al pulsante, o al campo se la sala non c’è più', async () => {
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.click(screen.getByRole('button', { name: 'Elimina Terrazza' }))
+    await user.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(screen.getByRole('button', { name: 'Elimina Terrazza' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Rinomina Terrazza' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Rinomina Terrazza' })).toHaveFocus()
+    mocks.rooms.list.mockResolvedValue([ROOMS[0]])
+    await user.click(screen.getByRole('button', { name: 'Elimina Interno' }))
+    await waitFor(() => expect(screen.getByLabelText('Nuova sala')).toHaveFocus())
+  })
+
+  it('l’errore di un’operazione sparisce con la successiva', async () => {
+    mocks.rooms.create.mockRejectedValue(new ApiError(409, 'Esiste già la sala «Terrazza»'))
+    mocks.rooms.remove.mockResolvedValue(undefined)
+    const user = await openTables()
+    await user.click(screen.getByRole('button', { name: 'Sale' }))
+    await user.type(screen.getByLabelText('Nuova sala'), 'terrazza')
+    await user.click(screen.getByRole('button', { name: 'Aggiungi' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esiste già')
+    await user.click(screen.getByRole('button', { name: 'Elimina Interno' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('il QR si scarica solo quando la card arriva sullo schermo', async () => {
+    const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          seen.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    try {
+      await openTables()
+      expect(mocks.tables.qr).not.toHaveBeenCalled()
+      act(() => seen[0]([{ isIntersecting: true }]))
+      await waitFor(() => expect(mocks.tables.qr).toHaveBeenCalledTimes(1))
+      expect(mocks.tables.qr).toHaveBeenCalledWith(10)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

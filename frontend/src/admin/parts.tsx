@@ -5,10 +5,13 @@ export function SectionHeader({
   title,
   sub,
   action,
+  wrap = false,
 }: {
   title: string
   sub?: string
   action?: ReactNode
+  /** Con più pulsanti: se non c'è posto accanto al titolo vanno a capo. */
+  wrap?: boolean
 }) {
   return (
     <div
@@ -18,6 +21,7 @@ export function SectionHeader({
         justifyContent: 'space-between',
         marginBottom: 26,
         gap: 16,
+        flexWrap: wrap ? 'wrap' : 'nowrap',
       }}
     >
       <div>

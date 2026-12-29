@@ -1,13 +1,14 @@
-/* Sala: a sinistra i tavoli, a destra il tavolo scelto. Su schermi stretti si vede una cosa per volta. */
+/* A sinistra i tavoli, a destra il tavolo scelto. Su schermi stretti si vede una cosa per volta. */
 .waiter {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 
 .waiter__rail {
   display: flex;
+  min-width: 0; /* un nome di sala lungo non allarga la pagina */
   flex-direction: column;
   gap: 7px;
   padding: 12px;
@@ -39,6 +40,58 @@
   outline: 3px solid var(--accent-tint);
   outline-offset: 1px;
 }
+
+/* Tavoli divisi per sala: il filtro resta in vista mentre l'elenco scorre. */
+.waiter__rooms { display: grid; gap: 14px; }
+.waiter__room { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+/* Risalendo col Tab una riga non deve finire dietro la tendina e l'avviso dei contanti. */
+.waiter__rooms .waiter__row { scroll-margin-top: 130px; }
+.waiter__room-name { font-size: 13px; color: var(--text-2); padding: 4px 12px 0; overflow-wrap: anywhere; }
+
+.room-filter {
+  position: sticky;
+  top: -20px; /* pari al padding di .staff-main: niente righe che spuntano sopra il filtro */
+  z-index: 2;
+  padding: 6px 0 8px;
+  background: var(--surface);
+}
+.room-filter__box { position: relative; }
+.room-filter .room-filter__select { /* più specifico di .field, che altrimenti vince sul padding */
+  appearance: none;
+  padding-right: 40px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.room-filter__arrow {
+  position: absolute;
+  right: 14px;
+  top: calc(50% - 8px);
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.room-filter__elsewhere {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--warn-tint);
+  color: var(--warn-deep);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.room-filter__show { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
 
 .waiter__back { display: none; }
 
@@ -105,6 +158,7 @@
 }
 
 @media (max-width: 560px) {
+  .room-filter { top: -16px; }
   .waiter__overlay--center { align-items: flex-end; padding: 0; }
   .waiter__overlay--center .waiter__panel {
     width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0;

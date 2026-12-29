@@ -23,6 +23,7 @@ export type PaymentMode = Schemas['PaymentOut']['mode']
 type TableMode = Schemas['ModeIn']['payment_mode']
 export type UserRole = Schemas['UserRole']
 export type StaffTable = Schemas['TableOut']
+export type Room = Schemas['RoomOut']
 export type StaffSession = Schemas['SessionOut']
 export type OpenSession = Schemas['OpenSessionOut']
 export type OrderItem = Schemas['OrderItemOut']
@@ -211,12 +212,39 @@ export const api = {
   staff: {
     tables: {
       list: () => authed<StaffTable[]>('/api/tables'),
-      create: (number: number) => authed<StaffTable>('/api/tables', { method: 'POST', body: { number } }),
+      /** `roomId` nullo = «Senza sala». */
+      create: (number: number, roomId: number | null) =>
+        authed<StaffTable>('/api/tables', { method: 'POST', body: { number, room_id: roomId } }),
+      /** Tutti i tavoli da `first` a `last`, oppure nessuno se un numero esiste già (409). */
+      createMany: (first: number, last: number, roomId: number | null) =>
+        authed<StaffTable[]>('/api/tables/bulk', {
+          method: 'POST',
+          body: { first, last, room_id: roomId },
+        }),
+      /** Cambia solo la sala: numero, QR e conto aperto restano. */
+      move: (tableIds: number[], roomId: number | null) =>
+        authed<void>('/api/tables/room', {
+          method: 'PUT',
+          body: { table_ids: tableIds, room_id: roomId },
+        }),
       regenerateQr: (tableId: number) =>
         authed<void>(`/api/tables/${tableId}/qr/regenerate`, { method: 'POST' }),
       /** L'SVG del QR richiede l'header Authorization: un <img src> non lo manda, quindi si
        * scarica come file; per mostrarlo vedi `useQrUrl`. */
       qr: (tableId: number) => authed<Blob>(`/api/tables/${tableId}/qr.svg`, { as: 'blob' }),
+    },
+
+    /** Sale del ristorante, anche vuote (scrittura solo ADMIN). La sala di ogni tavolo è già in
+     * `tables.list`: al cameriere basta quello. */
+    rooms: {
+      list: () => authed<Room[]>('/api/rooms'),
+      create: (name: string) => authed<Room>('/api/rooms', { method: 'POST', body: { name } }),
+      rename: (id: number, name: string) =>
+        authed<Room>(`/api/rooms/${id}`, { method: 'PUT', body: { name } }),
+      /** I tavoli della sala restano, senza sala. */
+      remove: (id: number) => authed<void>(`/api/rooms/${id}`, { method: 'DELETE' }),
+      reorder: (ids: number[]) =>
+        authed<Room[]>('/api/rooms/order', { method: 'PUT', body: { ids } }),
     },
 
     /** Prenotazioni del proprio ristorante (ADMIN e WAITER; `saveSettings` solo ADMIN). */

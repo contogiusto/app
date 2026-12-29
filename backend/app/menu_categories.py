@@ -10,18 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.errors import Conflict, Invalid, NotFound
 from app.models import MenuCategory, MenuItem
-
-MAX_NOME = 60
+from app.names import pulisci_nome
 
 
 def normalizza(nome: str) -> str:
-    """Spazi esterni tolti e spazi interni compressi; vuoto o troppo lungo → 422."""
-    pulito = " ".join(nome.split())
-    if not pulito:
-        raise Invalid("Scrivi il nome della categoria")
-    if len(pulito) > MAX_NOME:
-        raise Invalid(f"Il nome della categoria può avere al massimo {MAX_NOME} caratteri")
-    return pulito
+    return pulisci_nome(nome, "della categoria")
 
 
 def elenco(db: Session, restaurant_id: int) -> list[MenuCategory]:

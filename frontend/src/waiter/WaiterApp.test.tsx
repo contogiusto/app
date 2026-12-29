@@ -66,9 +66,9 @@ vi.mock('../staff/StaffLayout', () => ({
 }))
 
 const tables: StaffTable[] = [
-  { id: 1, number: 1, open_session_id: null },
-  { id: 2, number: 2, open_session_id: 20 },
-  { id: 3, number: 3, open_session_id: 30 },
+  { id: 1, number: 1, room: null, open_session_id: null },
+  { id: 2, number: 2, room: null, open_session_id: 20 },
+  { id: 3, number: 3, room: null, open_session_id: 30 },
 ]
 
 const summary = (over: Partial<OpenSession> = {}): OpenSession => ({
@@ -162,6 +162,7 @@ function renderAt(path = '/waiter') {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   Object.values(mocks).forEach((m) => m.mockReset())
   mocks.tables.mockResolvedValue(tables)
   mocks.listOpen.mockResolvedValue([
@@ -188,7 +189,7 @@ describe('elenco tavoli', () => {
     const free = await screen.findByRole('link', { name: /Tavolo 1/ })
     expect(free).toHaveTextContent('Libero')
     const busy = await screen.findByRole('link', { name: /Tavolo 2, 4 coperti/ })
-    expect(busy).toHaveTextContent('25%')
+    expect(busy).toHaveTextContent('25% pagamenti')
     expect(busy).not.toHaveTextContent('contanti da confermare')
     expect(screen.getByRole('link', { name: /Tavolo 3/ })).toHaveTextContent(
       '2 contanti da confermare',
@@ -204,6 +205,111 @@ describe('elenco tavoli', () => {
   it('un tavolo inesistente nell’indirizzo non rompe la pagina', async () => {
     renderAt('/waiter/table/99')
     expect(await screen.findByText('Tavolo non trovato')).toBeInTheDocument()
+  })
+})
+
+describe('sale', () => {
+  const terrace = { id: 7, name: 'Terrazza', position: 1 }
+  const inside = { id: 8, name: 'Interno', position: 0 }
+  const inRooms: StaffTable[] = [
+    { id: 1, number: 1, room: terrace, open_session_id: null },
+    { id: 2, number: 2, room: inside, open_session_id: 20 },
+    { id: 3, number: 3, room: inside, open_session_id: 30 },
+    { id: 4, number: 4, room: null, open_session_id: null },
+  ]
+  const shown = () => screen.getAllByRole('link', { name: /^Tavolo/ }).map((a) => /^Tavolo (\d+)/.exec(a.getAttribute('aria-label') ?? '')?.[1])
+
+  const filter = () => screen.findByRole('combobox', { name: 'Sala' })
+  const optionNames = () => screen.getAllByRole('option').map((o) => o.textContent)
+  const choose = async (user: ReturnType<typeof userEvent.setup>, room: RegExp) =>
+    user.selectOptions(await filter(), await screen.findByRole('option', { name: room }))
+
+  beforeEach(() => mocks.tables.mockResolvedValue(inRooms))
+
+  it('senza sale non c’è né filtro né titoli', async () => {
+    mocks.tables.mockResolvedValue(tables)
+    renderAt()
+    await screen.findByRole('link', { name: /Tavolo 1/ })
+    expect(screen.queryByRole('combobox', { name: 'Sala' })).toBeNull()
+    expect(screen.queryByText('Senza sala')).toBeNull()
+  })
+
+  it('divide i tavoli per sala nell’ordine del ristoratore', async () => {
+    renderAt()
+    const names = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent)
+    expect(names).toEqual(['Interno', 'Terrazza', 'Senza sala'])
+    expect(shown()).toEqual(['2', '3', '1', '4'])
+    await waitFor(() =>
+      expect(optionNames()).toEqual([
+        'Tutte le sale · 2 contanti',
+        'Interno · 2 contanti',
+        'Terrazza · 1 tavolo',
+        'Senza sala · 1 tavolo',
+      ]),
+    )
+  })
+
+  it('filtra una sala, la ricorda al ricaricamento e torna a «Tutte»', async () => {
+    const user = userEvent.setup()
+    const first = renderAt()
+    await choose(user, /Terrazza/)
+    expect(shown()).toEqual(['1'])
+    first.unmount()
+
+    renderAt()
+    expect(await filter()).toHaveValue('7')
+    expect(shown()).toEqual(['1'])
+    await choose(user, /Tutte/)
+    expect(shown()).toEqual(['2', '3', '1', '4'])
+  })
+
+  it('con una sala scelta i contanti delle altre restano visibili', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await choose(user, /Terrazza/)
+    const elsewhere = await screen.findByRole('button', { name: /2 contanti in altre sale/ })
+    await choose(user, /Interno/)
+    expect(screen.queryByRole('button', { name: /in altre sale/ })).toBeNull()
+    await choose(user, /Terrazza/)
+    expect(elsewhere).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /2 contanti in altre sale/ }))
+    expect(await filter()).toHaveValue('all')
+    expect(await filter()).toHaveFocus()
+    expect(shown()).toHaveLength(4)
+  })
+
+  it('se la sala ricordata non esiste più si vedono tutti i tavoli', async () => {
+    localStorage.setItem('cg:waiter-room', '999')
+    renderAt()
+    expect(await filter()).toHaveValue('all')
+    expect(shown()).toHaveLength(4)
+  })
+
+  it('una modifica alle sale arriva col polling, e una sala sparita non torna a filtrare da sola', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await choose(user, /Terrazza/)
+    expect(shown()).toEqual(['1'])
+
+    // Il ristoratore elimina la Terrazza e rinomina l'altra sala.
+    const renamed = { ...inside, name: 'Salone' }
+    const after = inRooms.map((t) => ({ ...t, room: t.room?.id === 8 ? renamed : null }))
+    mocks.tables.mockResolvedValue(after)
+    expect(await screen.findByRole('option', { name: /Salone/ }, { timeout: 6000 })).toBeInTheDocument()
+    expect(await filter()).toHaveValue('all')
+    expect(shown()).toHaveLength(4)
+
+    mocks.tables.mockResolvedValue(inRooms)
+    expect(await screen.findByRole('option', { name: /Terrazza/ }, { timeout: 6000 })).toBeInTheDocument()
+    expect(await filter()).toHaveValue('all')
+    expect(shown()).toHaveLength(4)
+  }, 15_000)
+
+  it('il tavolo aperto resta aperto anche se è fuori dal filtro', async () => {
+    localStorage.setItem('cg:waiter-room', '7')
+    renderAt('/waiter/table/2')
+    expect(await screen.findByRole('heading', { name: 'Tavolo 2' })).toBeInTheDocument()
+    expect(shown()).toEqual(['1'])
   })
 })
 
@@ -414,7 +520,7 @@ describe('chiusura forzata', () => {
 
   it('chiude la sessione dopo la conferma e la lascia visibile in sola lettura', async () => {
     mocks.closeSession.mockImplementation(async () => {
-      mocks.tables.mockResolvedValue([tables[0], { id: 2, number: 2, open_session_id: null }, tables[2]])
+      mocks.tables.mockResolvedValue([tables[0], { id: 2, number: 2, room: null, open_session_id: null }, tables[2]])
       mocks.getSession.mockResolvedValue(sessionOut({ status: 'CLOSED' }))
       return sessionOut({ status: 'CLOSED' })
     })

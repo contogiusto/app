@@ -10,7 +10,7 @@ import { Floor } from './Floor'
 import './waiter.css'
 
 /**
- * Entrata del cameriere: `/waiter` è la sala, `/waiter/table/:tableId` un tavolo e
+ * Entrata del cameriere: `/waiter` è l'elenco dei tavoli, `/waiter/table/:tableId` un tavolo e
  * `/waiter/reservations` le prenotazioni (la navigazione c'è solo se il locale ha il modulo).
  */
 export default function WaiterApp() {
@@ -20,7 +20,7 @@ export default function WaiterApp() {
   const inReservations = pathname.startsWith(`${base}/reservations`)
   return (
     <StaffLayout
-      title="Sala"
+      title="Servizio"
       actions={
         visible && (
           <nav aria-label="Sezioni" className="admin-nav">
@@ -35,7 +35,7 @@ export default function WaiterApp() {
     >
       <Routes>
         <Route path="reservations" element={<StaffReservations />} />
-        {/* Una sola rotta, così passando da un tavolo all'altro la sala non si smonta. */}
+        {/* Una sola rotta, così passando da un tavolo all'altro l'elenco non si smonta. */}
         <Route path="*" element={<Floor />} />
       </Routes>
     </StaffLayout>

@@ -17,6 +17,7 @@ from app.models import (
     PaymentStatus,
     Restaurant,
     RestaurantTable,
+    Room,
     TableSession,
     UserRole,
 )
@@ -33,7 +34,8 @@ def _locale(db, slug, name):
         restaurant_id=r.id, name=f"Pizza {slug}", category="Primi", price=Decimal("8")
     )
     categoria = MenuCategory(restaurant_id=r.id, name="Primi", position=0)
-    db.add_all([tavolo, piatto, categoria])
+    sala = Room(restaurant_id=r.id, name="Terrazza", position=0)
+    db.add_all([tavolo, piatto, categoria, sala])
     db.flush()
     sessione = TableSession(table_id=tavolo.id, coperti=2)
     db.add(sessione)
@@ -59,6 +61,7 @@ def _locale(db, slug, name):
         "riga": riga,
         "pagamento": pagamento,
         "categoria": categoria,
+        "sala": sala,
     }
 
 
@@ -111,6 +114,12 @@ def test_categorie_solo_del_proprio_ristorante(client, due, utenti):
     assert [(c["id"], c["item_count"]) for c in r.json()] == [(a["categoria"].id, 1)]
 
 
+def test_sale_solo_del_proprio_ristorante(client, due, utenti):
+    a, _ = due
+    r = client.get("/api/rooms", headers=utenti["waiter"])
+    assert [(s["id"], s["table_count"]) for s in r.json()] == [(a["sala"].id, 0)]
+
+
 # ---------- scrittura e accesso a risorse altrui: sempre 404 ----------
 
 
@@ -154,6 +163,53 @@ def test_crea_piatto_e_tavolo_nel_proprio_ristorante(client, db, due, utenti):
     assert (
         client.post("/api/tables", json={"number": 1}, headers=utenti["admin"]).status_code == 409
     )
+
+
+def test_sala_altrui_404(client, db, due, utenti):
+    a, b = due
+    h = utenti["admin"]
+    url = f"/api/rooms/{b['sala'].id}"
+    assert client.put(url, json={"name": "Mia"}, headers=h).status_code == 404
+    assert client.delete(url, headers=h).status_code == 404
+    # Riordinare con l'id di una sala altrui: rifiutato.
+    ids = [a["sala"].id, b["sala"].id]
+    assert client.put("/api/rooms/order", json={"ids": ids}, headers=h).status_code == 422
+    # Un mio tavolo non entra in una sala altrui, né creandolo né spostandolo.
+    corpo = {"number": 2, "room_id": b["sala"].id}
+    assert client.post("/api/tables", json=corpo, headers=h).status_code == 404
+    corpo = {"first": 2, "last": 3, "room_id": b["sala"].id}
+    assert client.post("/api/tables/bulk", json=corpo, headers=h).status_code == 404
+    corpo = {"table_ids": [a["tavolo"].id], "room_id": b["sala"].id}
+    assert client.put("/api/tables/room", json=corpo, headers=h).status_code == 404
+    db.expire_all()
+    assert b["sala"].name == "Terrazza"
+    assert a["tavolo"].room_id is None
+    # Stesso nome in due locali diversi: ammesso.
+    r = client.put(f"/api/rooms/{a['sala'].id}", json={"name": "Interno"}, headers=h)
+    assert r.status_code == 200
+    assert client.post("/api/rooms", json={"name": "Terrazza"}, headers=h).status_code == 201
+
+
+def test_tavolo_altrui_non_si_sposta(client, db, due, utenti):
+    a, b = due
+    for ids in ([b["tavolo"].id], [a["tavolo"].id, b["tavolo"].id]):
+        for sala in (a["sala"].id, None):
+            r = client.put(
+                "/api/tables/room",
+                json={"table_ids": ids, "room_id": sala},
+                headers=utenti["admin"],
+            )
+            assert r.status_code == 404
+    db.expire_all()
+    assert (a["tavolo"].room_id, b["tavolo"].room_id) == (None, None)
+
+
+def test_intervallo_non_guarda_i_numeri_degli_altri(client, db, due, utenti):
+    _, b = due
+    db.add(RestaurantTable(restaurant_id=b["r"].id, number=2, qr_token="b2"))
+    db.flush()
+    r = client.post("/api/tables/bulk", json={"first": 2, "last": 3}, headers=utenti["admin"])
+    assert r.status_code == 201
 
 
 def test_piatto_altrui_404(client, due, utenti):

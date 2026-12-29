@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { useStaffBase } from '../staff/paths'
+import { groupByRoom } from '../staff/rooms'
 import type { OpenSession, StaffTable } from '../api/client'
 import { parseMoney } from '../lib/money'
 import { Icon } from '../ui/Icon'
 import { CenterMessage } from '../ui/layout'
 import { OpenSessionPane } from './OpenSessionPane'
-import { paidRatio } from './logic'
+import { cashLabel, paidRatio } from './logic'
 import { ErrorNote } from './parts'
 import { useOpenSessions, useTables } from './queries'
+import { loadRoomChoice, saveRoomChoice, validChoice, type RoomChoice } from './roomChoice'
+import { RoomFilter } from './RoomFilter'
 import { SessionPanel } from './SessionPanel'
 
-/** La sala: elenco dei tavoli a sinistra e, a destra, il tavolo scelto. */
+/** Elenco dei tavoli a sinistra (diviso per sala, se ce ne sono) e, a destra, il tavolo scelto. */
 export function Floor() {
   const base = useStaffBase()
   const tableId = /^table\/(\d+)$/.exec(useParams()['*'] ?? '')?.[1]
@@ -20,6 +23,20 @@ export function Floor() {
   const selected = tableId === undefined ? null : Number(tableId)
   const summaries = new Map((open.data ?? []).map((s) => [s.table_id, s]))
   const table = tables.data?.find((t) => t.id === selected)
+
+  const [chosen, setChosen] = useState<RoomChoice>(loadRoomChoice)
+  const groups = groupByRoom(tables.data ?? [])
+  const hasRooms = groups.some((g) => g.name !== null)
+  const choice = validChoice(chosen, groups)
+  // Sala sparita o rimasta vuota: si torna a «Tutte» davvero, altrimenti il filtro si
+  // riattiverebbe da solo quando la sala riceve di nuovo tavoli.
+  const loaded = tables.data !== undefined
+  if (loaded && chosen !== choice) setChosen(choice)
+  useEffect(() => {
+    if (loaded) saveRoomChoice(choice)
+  }, [loaded, choice])
+  const rows = (list: StaffTable[]) =>
+    list.map((t) => <TableRow key={t.id} table={t} summary={summaries.get(t.id)} />)
 
   return (
     <div className={`waiter ${selected === null ? '' : 'waiter--detail'}`}>
@@ -31,9 +48,34 @@ export function Floor() {
             Nessun tavolo: chiedi al ristoratore di crearli.
           </p>
         )}
-        {tables.data?.map((t) => (
-          <TableRow key={t.id} table={t} summary={summaries.get(t.id)} />
-        ))}
+        {hasRooms ? (
+          <>
+            <RoomFilter
+              choice={choice}
+              options={groups.map((g) => ({
+                key: g.key,
+                name: g.name ?? '',
+                tables: g.tables.length,
+                cash: g.tables.reduce((sum, t) => sum + (summaries.get(t.id)?.cash_pending ?? 0), 0),
+              }))}
+              onChoose={setChosen}
+            />
+            {/* Un solo contenitore: cambiando sala l'animazione d'ingresso non riparte. */}
+            <div className="waiter__rooms">
+              {groups
+                .filter((g) => choice === 'all' || g.key === choice)
+                .map((g) => (
+                  <section key={g.key} aria-label={g.name ?? undefined} className="waiter__room">
+                    {/* Con una sala scelta il nome è già nella tendina. */}
+                    <h2 className={choice === 'all' ? 'waiter__room-name' : 'sr-only'}>{g.name}</h2>
+                    {rows(g.tables)}
+                  </section>
+                ))}
+            </div>
+          </>
+        ) : (
+          rows(tables.data ?? [])
+        )}
       </nav>
 
       <section className="waiter__detail" aria-label="Dettaglio del tavolo" style={{ minWidth: 0 }}>
@@ -68,7 +110,7 @@ function TableRow({ table, summary }: { table: StaffTable; summary?: OpenSession
   const detail = !isOpen
     ? 'Libero'
     : summary
-      ? `${summary.coperti} coperti · ${percent}%`
+      ? `${summary.coperti} coperti · ${percent}% pagamenti`
       : 'Sessione aperta'
   const label = [`Tavolo ${table.number}`, detail, cash > 0 && cashLabel(cash)]
     .filter(Boolean)
@@ -118,8 +160,6 @@ function TableRow({ table, summary }: { table: StaffTable; summary?: OpenSession
     </NavLink>
   )
 }
-
-const cashLabel = (n: number) => `${n} ${n === 1 ? 'contante' : 'contanti'} da confermare`
 
 /**
  * Tavolo libero: si apre una sessione. Occupato: la sessione. Se si chiude mentre la si guarda
