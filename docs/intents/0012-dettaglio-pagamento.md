@@ -1,6 +1,6 @@
 # 0012 — Cosa ha pagato ciascuno, nel riepilogo dopo il pagamento
 
-- **Stato:** in design
+- **Stato:** completato
 - **Data:** 2026-12-29
 - **Design:** [docs/design/0012-dettaglio-pagamento.md](../design/0012-dettaglio-pagamento.md)
 - **PR:** (link, a lavoro finito)
@@ -19,21 +19,21 @@ Il server registra già i piatti di ogni pagamento (`payment_item`): manca solo 
 
 ## Criteri di successo
 **A. Cliente**
-- [ ] Dopo un pagamento con «Scegli i tuoi piatti» il riquadro verde elenca i piatti pagati (quantità, nome, prezzo); la somma è l'importo pagato e non si parla di «quota».
-- [ ] L'elenco c'è anche se si paga alla cassa, dopo un ricaricamento della pagina e su «Tavolo saldato».
-- [ ] Chi paga alla romana o «dividi per» vede quota ed extra pagati insieme, su righe distinte; senza extra non compare nessun elenco.
-- [ ] Gli extra pagati a parte si aggiungono al riepilogo senza sostituire il primo pagamento; chi ha pagato solo extra vede comunque il riepilogo a tavolo chiuso.
-- [ ] Gli altri commensali non vedono i piatti pagati da ciascuno: la vista pubblica del tavolo resta com'è.
+- [x] Dopo un pagamento con «Scegli i tuoi piatti» il riquadro verde elenca i piatti pagati (quantità, nome, prezzo); la somma è l'importo pagato e non si parla di «quota».
+- [x] L'elenco c'è anche se si paga alla cassa, dopo un ricaricamento della pagina e su «Tavolo saldato».
+- [x] Chi paga alla romana o «dividi per» vede quota ed extra pagati insieme, su righe distinte; senza extra non compare nessun elenco.
+- [x] Gli extra pagati a parte si aggiungono al riepilogo senza sostituire il primo pagamento; chi ha pagato solo extra vede comunque il riepilogo a tavolo chiuso.
+- [x] Gli altri commensali non vedono i piatti pagati da ciascuno: la vista pubblica del tavolo resta com'è.
 
 **B. Staff (cameriere e ristoratore)**
-- [ ] Nel pannello del tavolo ogni pagamento per piatti (cliente o cassa) elenca i piatti con le quantità.
-- [ ] Un pagamento a quota con extra elenca gli extra, indicati come tali; una quota o un importo libero senza piatti non ha elenco.
-- [ ] Il dettaglio resta visibile dopo la conferma dei contanti e nella sessione appena chiusa.
+- [x] Nel pannello del tavolo ogni pagamento per piatti (cliente o cassa) elenca i piatti con le quantità.
+- [x] Un pagamento a quota con extra elenca gli extra, indicati come tali; una quota o un importo libero senza piatti non ha elenco.
+- [x] Il dettaglio resta visibile dopo la conferma dei contanti e nella sessione appena chiusa.
 
 **Trasversali**
-- [ ] Il prezzo mostrato è quello dell'ordine, non quello attuale del menu.
-- [ ] OpenAPI e tipi allineati; ruff, pytest, lint, test e build verdi.
-- [ ] Prova nel browser su telefono (cliente) e su tablet e desktop (staff).
+- [x] Il prezzo mostrato è quello dell'ordine, non quello attuale del menu.
+- [x] OpenAPI e tipi allineati; ruff, pytest, lint, test e build verdi.
+- [x] Prova nel browser su telefono (cliente) e su tablet e desktop (staff).
 
 ## Fuori scope
 - Un archivio dei conti chiusi per il ristoratore: oggi, lasciata la sessione chiusa, i suoi pagamenti non si riaprono da nessuna schermata. Sarebbe un intent a parte.

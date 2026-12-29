@@ -1,7 +1,7 @@
 # 0012 — Cosa ha pagato ciascuno, nel riepilogo dopo il pagamento (design)
 
 - **Intent:** [docs/intents/0012-dettaglio-pagamento.md](../intents/0012-dettaglio-pagamento.md)
-- **Stato:** bozza
+- **Stato:** realizzato
 - **ADR collegati:** [0003](../adr/0003-modo-di-pagamento-per-pagamento.md), [0005](../adr/0005-ordini-extra.md)
 
 ## Contesto
@@ -32,12 +32,18 @@
 - **Rischi:** l'elenco dei pagamenti è in polling ogni 3 s: una query in più a richiesta, non una per pagamento. Il browser ricorda anche i piatti: l'informativa (`PrivacyPage`, «Cosa salva il browser») va aggiornata.
 
 ## Piano a task
-- [ ] 1. `PaymentOut.items` in tutti gli endpoint, OpenAPI e tipi — verifica: pytest su OWN, cassa a piatti, quota con extra, ultima quota, quota semplice (vuoto), prezzo cambiato nel menu, vista pubblica senza piatti.
-- [ ] 2. Memoria del browser: `mode`, `items`, extra a parte — verifica: Vitest, compreso un pagamento salvato nel formato vecchio.
-- [ ] 3. Riepilogo del cliente in `Hub` e `Settled` — verifica: Vitest per OWN, cassa, quota con extra, soli extra, ricaricamento.
-- [ ] 4. Piatti in `PaymentRow` — verifica: Vitest per OWN, cassa, quota con extra, quota semplice.
-- [ ] 5. Informativa, `domain.md`, `CLAUDE.md` — verifica: rilettura e test di `PrivacyPage`.
-- [ ] 6. Controlli completi e prova nel browser — verifica: criteri dell'intent spuntati con evidenza.
+- [x] 1. `PaymentOut.items` in tutti gli endpoint, OpenAPI e tipi — verifica: pytest su OWN, cassa a piatti, quota con extra, ultima quota, quota semplice (vuoto), prezzo cambiato nel menu, vista pubblica senza piatti.
+- [x] 2. Memoria del browser: `mode`, `items`, extra a parte — verifica: Vitest, compreso un pagamento salvato nel formato vecchio.
+- [x] 3. Riepilogo del cliente in `Hub` e `Settled` — verifica: Vitest per OWN, cassa, quota con extra, soli extra, ricaricamento.
+- [x] 4. Piatti in `PaymentRow` — verifica: Vitest per OWN, cassa, quota con extra, quota semplice.
+- [x] 5. Informativa, `domain.md`, `CLAUDE.md` — verifica: rilettura e test di `PrivacyPage`.
+- [x] 6. Controlli completi e prova nel browser — verifica: criteri dell'intent spuntati con evidenza.
 
 ## Test e verifica
 Test automatici per ogni criterio, poi un tavolo vero in locale: una persona paga i suoi piatti online, una alla cassa, il cameriere aggiunge un extra e l'ultima quota chiude il conto; si controllano telefono e pannello di sala a ogni passo.
+
+## Esito
+- Backend 572 test verdi, frontend 475; lint, build e ruff puliti.
+- Provato nel browser con un tavolo da 4: piatti online, contanti a piatti poi confermati, extra a parte, quota con extra, ultima quota. Cliente a 375 px, staff a 768 e 1280 px, dettaglio visibile anche a sessione chiusa.
+- Trovato e corretto durante la prova: con molti piatti «Tavolo saldato» superava lo schermo e veniva tagliato; ora scorre.
+- Rispetto al piano: anche lo staff vede la riga «Quota» accanto agli extra, così le righe sommano all'importo.
